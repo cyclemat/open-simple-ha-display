@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bildschirmfoto des HA Display ueber die serielle Schnittstelle holen (Befehl "shot", halbe Aufloesung) -> PNG.
 
-Aufruf:  python tools/shot.py COM15 [datei.png]
+Aufruf:  python tools/shot.py COM15 [datei.png] [full]     (full = volle Aufloesung 1024x600, dauert ~2 min)
 Braucht pyserial (steckt in PlatformIO: ~/.platformio/penv/Scripts/python.exe tools/shot.py COM15).
 Der Anschluss wird ohne DTR/RTS geoeffnet, das Panel startet dabei nicht neu.
 """
@@ -34,7 +34,7 @@ def main():
     s.rts = False
     s.open()
     s.reset_input_buffer()
-    s.write(b"\nshot\n")
+    s.write(b"\nshotfull\n" if len(sys.argv) > 3 and sys.argv[3] == "full" else b"\nshot\n")
     s.flush()
     head = b""
     t0 = time.time()

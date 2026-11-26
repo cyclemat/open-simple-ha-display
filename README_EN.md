@@ -21,6 +21,11 @@
 
 > **Your Home Assistant on the wall – lights, climate, covers, cameras and Zigbee on a 7-inch touch screen.**
 
+<p align="center">
+  <img src="assets/screenshot.png" alt="Screenshot of the display: Home Assistant tiles, an icon-only tile and a background image" width="85%">
+  <br><em>Screenshot taken straight from the display (1024 × 600): Home Assistant tiles, an icon-only tile and a custom background – top bar set to “settings icon only”.</em>
+</p>
+
 ---
 
 ## 🚧 Early beta – testers and ideas welcome!
@@ -94,6 +99,20 @@ controls its devices as tiles. You build the pages in a browser editor served by
 ---
 
 ## 📦 Installation
+
+### ⚡ Web flasher (no toolchain needed)
+
+Flash the ready-made firmware over USB straight from the browser – on a PC with Chrome or Edge:
+
+- **Local:** download the repository and double-click `flasher.bat`. The flasher opens at
+  `http://localhost:8766/flasher/`.
+- **Online:** once the repository is public, at
+  `https://cyclemat.github.io/open-simple-ha-display/flasher/`.
+
+“Firmware only (update)” keeps all settings; “Complete” sets the device up from scratch and **erases all
+settings**. The files are in the [`release/`](release/) folder.
+
+### 🛠 Build it yourself
 
 1. Flash the firmware (USB-C on the display):
    ```

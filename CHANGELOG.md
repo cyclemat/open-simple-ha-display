@@ -24,7 +24,10 @@
 - Startbildschirm mit echtem Fortschritt (WLAN, Home Assistant, Geräte, Oberfläche).
 - Einrichtungs-WLAN `open-simple-HA-XXXX` mit Captive Portal unter 4.3.2.1 – nur zum Einrichten, sonst Heimnetz.
 - Tailscale *(Beta)*, Ton über den Lautsprecher-Anschluss *(Beta)*.
-- Diagnose auf Anfrage: Bildschirmfoto über die serielle Schnittstelle (`tools/shot.py`).
+- Diagnose auf Anfrage: Bildschirmfoto über die serielle Schnittstelle (`tools/shot.py`, halbe oder volle Auflösung).
+- Web-Flasher (`flasher/`, lokal über `flasher.bat`): Firmware per USB aus dem Browser aufspielen – als Update
+  (Einstellungen bleiben) oder komplett. Fertige Dateien in `release/`. *(Beta – Seite geprüft, Flashen darüber
+  noch nicht getestet)*
 
 ### Behoben
 - Blättern durch Wischen nach links/rechts funktionierte auf dem großen Panel nicht (die Geste kam nicht beim

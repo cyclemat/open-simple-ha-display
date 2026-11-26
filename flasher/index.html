@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>open-simple-HA – Flasher</title>
+<!-- ESP Web Tools (Apache-2.0): Flashen per USB direkt aus Chrome/Edge -->
+<script type="module" src="https://unpkg.com/esp-web-tools@10.4.0/dist/web/install-button.js?module"></script>
+<style>
+:root{--bg:#07090B;--surface:#0E1013;--card:#161A1F;--line:#272E36;--tx:#E9EDF1;--tx2:#8D97A2;--tx3:#5E6873;
+  --ac:#F3A43B;--ink:#1E1206;--blue:#3C8DFF;--err:#FF6A5C;--ok:#5BD38A}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+a{color:var(--blue)}
+.hero{position:relative;height:min(46vw,440px);min-height:260px;background:#07090B url("../assets/FlasherBG.png") center/cover no-repeat;
+  border-bottom:1px solid var(--line)}
+.hero::after{content:"";position:absolute;inset:auto 0 0 0;height:90px;background:linear-gradient(transparent,var(--bg))}
+.lang{position:absolute;top:14px;right:16px;display:flex;gap:6px;z-index:2}
+.lang button{border:1px solid var(--line);background:rgba(14,16,19,.8);color:var(--tx2);font:inherit;font-weight:600;font-size:13px;
+  padding:6px 14px;border-radius:999px;cursor:pointer}
+.lang button.act{border-color:var(--blue);color:var(--tx)}
+.wrap{max-width:860px;margin:0 auto;padding:6px 16px 56px}
+h1{font-size:26px;margin:0 0 4px;letter-spacing:-.01em}
+h1 span{color:var(--blue)}
+.sub{color:var(--tx2);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:0 0 14px}
+.card h2{font-size:18px;margin:0 0 2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.chip{font-size:12px;font-weight:600;color:var(--tx2);border:1px solid var(--line);border-radius:999px;padding:1px 9px}
+.d{color:var(--tx2);font-size:14px;margin:0 0 14px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.opt{border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;background:var(--surface)}
+.opt b{font-size:15px}
+.opt p{margin:0;color:var(--tx2);font-size:13px;flex:1}
+.opt p.warn{color:var(--ac)}
+.btn{border:1px solid var(--line);background:#20262D;color:var(--tx);font:inherit;font-weight:600;font-size:15px;padding:11px 16px;
+  border-radius:999px;cursor:pointer;width:100%;min-height:44px}
+.btn.p{background:var(--ac);border-color:var(--ac);color:var(--ink)}
+.btn.danger{border-color:var(--err);color:var(--err);background:transparent}
+.btn:hover{filter:brightness(1.1)}
+.hint{color:var(--tx3);font-size:13px;margin:0}
+.err{color:var(--err)}
+ol{margin:0;padding-left:20px;color:var(--tx2)}
+ol li{margin:4px 0}
+ol b{color:var(--tx)}
+.ver{color:var(--tx2);font-size:13px}
+[data-en]{display:none}
+body.en [data-en]{display:revert}
+body.en [data-de]{display:none}
+@media (max-width:600px){.btns{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="hero">
+  <div class="lang"><button id="lde" class="act">Deutsch</button><button id="len">English</button></div>
+</div>
+<div class="wrap">
+  <h1>open-simple-<span>HA</span> <span style="color:var(--tx2);font-weight:500">Flasher</span></h1>
+  <p class="sub">
+    <span data-de>Firmware per USB direkt aus dem Browser aufspielen – am PC mit Chrome oder Edge.</span>
+    <span data-en>Flash the firmware over USB straight from the browser – on a PC with Chrome or Edge.</span>
+    <a href="https://github.com/cyclemat/open-simple-ha-display">GitHub</a>
+  </p>
+
+  <div class="card">
+    <h2>open-simple-HA Display <span class="chip">ESP32-P4</span> <span class="ver" id="ver"></span></h2>
+    <p class="d">
+      <span data-de>ELECROW CrowPanel Advanced 7" (1024 × 600). USB-C-Buchse des Displays verwenden, nicht die des Zigbee-Moduls.</span>
+      <span data-en>ELECROW CrowPanel Advanced 7" (1024 × 600). Use the display's USB-C port, not the one on the Zigbee module.</span>
+    </p>
+    <div class="btns">
+      <div class="opt">
+        <b><span data-de>Nur Firmware (Update)</span><span data-en>Firmware only (update)</span></b>
+        <p><span data-de>Für eingerichtete Geräte: Einstellungen, WLAN und Kacheln bleiben erhalten.</span>
+           <span data-en>For devices already set up: settings, Wi-Fi and tiles are kept.</span></p>
+        <esp-web-install-button manifest="m/display-update.json">
+          <button slot="activate" class="btn p"><span data-de>Update aufspielen</span><span data-en>Install update</span></button>
+          <span slot="unsupported" class="hint err"><span data-de>Dieser Browser kann kein USB-Flashen – bitte Chrome oder Edge am PC.</span><span data-en>This browser cannot flash over USB – please use Chrome or Edge on a PC.</span></span>
+          <span slot="not-allowed" class="hint err"><span data-de>Nur über https bzw. http://localhost möglich (Startskript flasher.bat benutzen).</span><span data-en>Only possible via https or http://localhost (use flasher.bat).</span></span>
+        </esp-web-install-button>
+      </div>
+      <div class="opt">
+        <b><span data-de>Komplett (neu einrichten)</span><span data-en>Complete (set up from scratch)</span></b>
+        <p class="warn"><span data-de>Für neue Geräte. Löscht alle Einstellungen: WLAN, Passwörter, Kacheln, Token.</span>
+           <span data-en>For new devices. Erases all settings: Wi-Fi, passwords, tiles, token.</span></p>
+        <esp-web-install-button manifest="m/display-komplett.json">
+          <button slot="activate" class="btn danger"><span data-de>Komplett aufspielen</span><span data-en>Install complete image</span></button>
+          <span slot="unsupported" class="hint err"><span data-de>Dieser Browser kann kein USB-Flashen – bitte Chrome oder Edge am PC.</span><span data-en>This browser cannot flash over USB – please use Chrome or Edge on a PC.</span></span>
+          <span slot="not-allowed" class="hint err"><span data-de>Nur über https bzw. http://localhost möglich (Startskript flasher.bat benutzen).</span><span data-en>Only possible via https or http://localhost (use flasher.bat).</span></span>
+        </esp-web-install-button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span data-de>So geht’s</span><span data-en>How it works</span></h2>
+    <ol data-de>
+      <li>Display per <b>USB-C</b> an den PC anschließen (Datenkabel).</li>
+      <li>Oben den passenden Knopf drücken und im Fenster des Browsers den <b>seriellen Anschluss</b> wählen.</li>
+      <li>Warten, bis „Installation abgeschlossen“ erscheint – das Display startet danach neu.</li>
+      <li>Nach „Komplett“: Am Handy das WLAN <b>open-simple-HA-XXXX</b> wählen (Name und Passwort stehen auf dem Display),
+        Adresse <b>4.3.2.1</b>. Zugangspasswort ab Werk <b>panelsat</b> – beim ersten Öffnen ein eigenes vergeben.</li>
+    </ol>
+    <ol data-en>
+      <li>Connect the display to the PC with a <b>USB-C</b> data cable.</li>
+      <li>Press the matching button above and pick the <b>serial port</b> in the browser dialog.</li>
+      <li>Wait for “Installation complete” – the display then restarts.</li>
+      <li>After “Complete”: join the Wi-Fi <b>open-simple-HA-XXXX</b> on your phone (name and password are shown on the
+        display), address <b>4.3.2.1</b>. Factory password <b>panelsat</b> – you must set your own on first use.</li>
+    </ol>
+    <p class="hint" style="margin-top:12px">
+      <span data-de>Hängt es bei „Connecting …“: am Display BOOT gedrückt halten, kurz RESET drücken, BOOT loslassen. Eingerichtete Geräte lassen sich auch ohne Kabel aktualisieren: Weboberfläche → Einstellungen → Info.</span>
+      <span data-en>Stuck at “Connecting …”: hold BOOT on the display, tap RESET, release BOOT. Devices already set up can also be updated without a cable: web UI → Settings → Info.</span>
+    </p>
+  </div>
+</div>
+<script>
+'use strict';
+const setLang = en => {
+  document.body.classList.toggle('en', en);
+  document.documentElement.lang = en ? 'en' : 'de';
+  document.getElementById('lde').classList.toggle('act', !en);
+  document.getElementById('len').classList.toggle('act', en);
+  try { localStorage.setItem('osha-flasher-lang', en ? 'en' : 'de'); } catch (e) { /* ohne Speicher */ }
+};
+document.getElementById('lde').onclick = () => setLang(false);
+document.getElementById('len').onclick = () => setLang(true);
+let saved = null;
+try { saved = localStorage.getItem('osha-flasher-lang'); } catch (e) { /* ohne Speicher */ }
+setLang(saved ? saved === 'en' : !/^de/i.test(navigator.language || 'de'));
+fetch('../release/version.json', {cache: 'no-store'}).then(r => r.json()).then(v => {
+  document.getElementById('ver').textContent = 'Firmware ' + v.version + (v.built ? ' · ' + v.built : '');
+}).catch(() => {});
+</script>
+</body>
+</html>

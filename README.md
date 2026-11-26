@@ -21,6 +21,11 @@
 
 > **Dein Home Assistant an der Wand – Licht, Klima, Rollläden, Kameras und Zigbee auf einem 7-Zoll-Touch.**
 
+<p align="center">
+  <img src="assets/screenshot.png" alt="Bildschirmfoto des Displays: Kacheln aus Home Assistant, Symbol-Kachel und Hintergrundbild" width="85%">
+  <br><em>Bildschirmfoto direkt vom Display (1024 × 600): Kacheln aus Home Assistant, eine Symbol-Kachel und ein eigenes Hintergrundbild – Kopfleiste auf „nur Einstellungs-Symbol“.</em>
+</p>
+
 ---
 
 ## 🚧 Frühe Beta – Tester und Ideen willkommen!
@@ -93,6 +98,20 @@ als Kacheln zeigt und bedient. Die Seiten baust du im Browser-Editor, den das Di
 ---
 
 ## 📦 Installation
+
+### ⚡ Web-Flasher (ohne Programmierumgebung)
+
+Fertige Firmware per USB direkt aus dem Browser aufspielen – am PC mit Chrome oder Edge:
+
+- **Lokal:** Repository herunterladen und `flasher.bat` doppelklicken. Der Flasher öffnet sich unter
+  `http://localhost:8766/flasher/`.
+- **Online:** sobald das Repository öffentlich ist, unter
+  `https://cyclemat.github.io/open-simple-ha-display/flasher/`.
+
+„Nur Firmware (Update)“ behält alle Einstellungen, „Komplett“ richtet das Gerät neu ein und **löscht alle
+Einstellungen**. Die Dateien dazu liegen im Ordner [`release/`](release/).
+
+### 🛠 Selbst bauen
 
 1. Firmware aufspielen (per USB-C am Display):
    ```

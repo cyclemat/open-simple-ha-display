@@ -127,19 +127,20 @@ static void send_screenshot() {
 #if HA_DISPLAY
 // Bildschirmfoto auf Anfrage ("shot") ueber die serielle Schnittstelle (UART/USB-Wandler, 115200): halbe Aufloesung,
 // damit es in etwa einer halben Minute durch ist. Gleiches Format wie tools/screenshot.py ("SOCSHOT b h RGB565").
-static void send_shot() {
+// div = 2: halbe Aufloesung (~27 s), div = 1: volle Aufloesung (~1 3/4 min, Befehl "shotfull")
+static void send_shot(int div) {
   const uint16_t *fb = (const uint16_t *)board_framebuffer();
   if (!fb) {
     log_printf("Kein Bildspeicher\n");
     return;
   }
-  const int w = LCD_H_RES / 2, h = LCD_V_RES / 2;
+  const int w = LCD_H_RES / div, h = LCD_V_RES / div;
   Serial.printf("SOCSHOT %d %d RGB565\n", w, h);
-  static uint16_t line[LCD_H_RES / 2];
+  static uint16_t line[LCD_H_RES];
   for (int y = 0; y < h; y++) {
-    const uint16_t *src = fb + (size_t)(y * 2) * LCD_H_RES;
-    for (int x = 0; x < w; x++) line[x] = src[x * 2];
-    Serial.write((const uint8_t *)line, sizeof(line));
+    const uint16_t *src = fb + (size_t)(y * div) * LCD_H_RES;
+    for (int x = 0; x < w; x++) line[x] = src[x * div];
+    Serial.write((const uint8_t *)line, (size_t)w * 2);
     if ((y & 15) == 0) delay(1);
   }
   Serial.print("\nSOCEND\n");
@@ -346,7 +347,9 @@ static void run(const char *cmd) {
 #endif
 #if HA_DISPLAY
   } else if (!strcmp(cmd, "shot")) {
-    send_shot();
+    send_shot(2);
+  } else if (!strcmp(cmd, "shotfull")) {
+    send_shot(1);
 #endif
 #if HAS_C6
   } else if (!strcmp(cmd, "c6update")) {
