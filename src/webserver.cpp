@@ -218,7 +218,8 @@ static esp_err_t h_info(httpd_req_t *req) {
 #endif
   d["screen"]["w"] = LCD_H_RES;
   d["screen"]["h"] = LCD_V_RES;
-  d["screen"]["topbar"] = UI_TOPBAR_H;
+  d["screen"]["topbar"] = st.bar_min ? 0 : UI_TOPBAR_H;
+  d["bar_min"] = st.bar_min;   // schmale Kopfleiste: der Editor laesst Kacheln dann bis ganz nach oben
   // Was die Firmware kann – der Editor zeigt nur passende Einstellungsseiten
   d["feat"]["ha"] = (bool)WITH_HA_LINK;
   d["feat"]["rules"] = (bool)WITH_RULES;

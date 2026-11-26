@@ -99,6 +99,13 @@ button,input,select{font:inherit;color:inherit}
 .pstat .clock{font:600 26px/33px var(--font);color:#E9EDF1;font-feature-settings:'tnum'}
 .pgear{position:absolute;right:20px;top:16px;color:#8D97A2}
 .content{position:absolute;left:0;top:56px;width:1024px;height:544px;touch-action:none}
+/* Kopfleiste "nur Einstellungs-Symbol": Kacheln bis ganz nach oben; die Seitenreiter bleiben im Editor als durchscheinende Leiste zum Blaettern */
+body.barmin .content{top:0;height:600px}
+body.barmin .pbar{background:none!important;border-bottom:0;pointer-events:none;z-index:6}
+body.barmin .pbar .ptab,body.barmin .pbar .pgear{pointer-events:auto}
+body.barmin .pbar .ptab{background:rgba(11,13,16,.72);border-radius:10px;margin:8px 2px;height:40px}
+body.barmin .pstat{display:none}
+body.barmin .guide.v{height:600px}
 /* Rundes Display (CrowPanel 1.46"): Kreis 360x360, eine runde Kachel, Reihenfolge statt freier Lage */
 body.round .screen{width:360px;height:360px;border-radius:50%;box-shadow:0 0 0 6px #23292f;background:#181D22}
 body.round .screen .bg,body.round .pbar{display:none!important}
@@ -366,7 +373,16 @@ body.live [data-addpage]{display:none!important}
 <script>
 'use strict';
 /*@@ICONS@@*/
-const W = 1024, H = 600, BAR = 56, CH = H - BAR, GAP = 16, DEF_W = 184, DEF_H = 116;
+const W = 1024, H = 600, GAP = 16, DEF_W = 184, DEF_H = 116;
+let BAR = 56, CH = H - BAR;   // Hoehe der Kopfleiste und des Kachelbereichs – 0 / 600 bei schmaler Kopfleiste
+function applyBarMode(min) {
+  min = !!min;
+  if ((BAR === 0) === min) return;
+  BAR = min ? 0 : 56;
+  CH = H - BAR;
+  document.body.classList.toggle('barmin', min);
+  if (typeof S !== 'undefined' && S.layout && typeof renderCanvas === 'function') renderCanvas();
+}
 const PRESETS = [
   {name: 'Kompakt', w: 184, h: 72}, {name: 'Standard', w: 184, h: 116}, {name: 'Breit', w: 384, h: 116},
   {name: 'Hoch', w: 184, h: 248}, {name: 'Groß', w: 384, h: 248}];
@@ -3559,7 +3575,7 @@ ${info && info.ledring ? `<h3 style="font-size:13px;margin:16px 0 8px">LED-Ring<
         <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn small" id="bIconUp" ${S.icons.length >= S.iconsMax ? 'disabled' : ''}>${icon('upload', 16)}PNG hochladen</button>${S.iconsSd ? `<button class="btn small ghost" id="bIconScan">${icon('refresh', 16)}SD-Karte neu einlesen</button>` : ''}<span class="hint" style="margin:0">${S.icons.length} von ${S.iconsMax}</span></div>
         <h3 style="font-size:13px;margin:16px 0 8px">Kopfleiste</h3>
         <label class="switch"><input type="checkbox" data-d="bar_min" ${dd.bar_min ? 'checked' : ''}>Nur das Einstellungs-Symbol zeigen</label>
-        <p class="hint">Ohne Seitenreiter, Uhr und Statussymbole – das Hintergrundbild reicht dann bis oben. Zwischen den Seiten wechselst du durch Wischen nach links und rechts; unten zeigen Punkte, auf welcher Seite du bist.</p>
+        <p class="hint">Ohne Seitenreiter, Uhr und Statussymbole – Kacheln und Hintergrundbild reichen dann bis ganz nach oben. Zwischen den Seiten wechselst du durch Wischen nach links und rechts; unten zeigen Punkte, auf welcher Seite du bist. Hier im Editor bleiben die Seitenreiter zum Blättern durchscheinend stehen. Beim Umschalten rutschen vorhandene Kacheln um die Höhe der Leiste nach oben bzw. unten.</p>
         <h3 style="font-size:13px;margin:16px 0 8px">Netzwerkname</h3>
         <label class="field"><span>Gerätename im Netzwerk</span><input data-s="hostname" value="${esc(draft.hostname)}" maxlength="32"></label>
         <p class="hint">Gilt nach einem Neustart; der Editor ist dann unter http://${esc(draft.hostname)}.local/ erreichbar.</p>`;
@@ -4035,6 +4051,7 @@ ${info && info.ledring ? `<h3 style="font-size:13px;margin:16px 0 8px">LED-Ring<
         if (wifiChanged && draft.newWifi.ssid) await post('/api/wifi', {ssid: draft.newWifi.ssid, pass: draft.newWifi.pass});
         const r = await post('/api/settings', p);
         close();
+        applyBarMode(draft.display && draft.display.bar_min);
         if (r && r.restart) restartNotice(draft);
         else toast(wifiChanged ? 'Gespeichert. Das Panel verbindet sich neu mit dem WLAN.' : 'Gespeichert.');
       } catch (e) { btn.disabled = false; toast(e.message, 'error'); }
@@ -4343,7 +4360,7 @@ async function pollDevices() {
 }
 async function pollInfo() {
   if (S.demo || document.hidden) return;
-  try { S.info = await api('/api/info'); renderTop(); } catch (e) {
+  try { S.info = await api('/api/info'); applyBarMode(S.info && S.info.bar_min); renderTop(); } catch (e) {
     $('#status').innerHTML = `<span class="dot bad"></span><span>Panel nicht erreichbar – Änderungen bleiben hier, bis es wieder antwortet.</span>`;
   }
 }
@@ -4422,6 +4439,7 @@ async function init() {
   // Sprache: ?lang=xx im Link hat Vorrang, sonst die des Panels
   const urlLang = new URLSearchParams(location.search).get('lang');
   if (!urlLang && S.info && S.info.lang) setLang(S.info.lang);
+  applyBarMode(S.info && S.info.bar_min);
   if (S.demo) loadDemo();
   else {
     try {

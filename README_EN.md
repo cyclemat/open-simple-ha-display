@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/GitHub-Banner.png" alt="open-simple-HA Display – touch wall display for Home Assistant" width="100%">
+</p>
+
 <h1 align="center">open-simple-HA Display</h1>
 <h3 align="center">Touch wall display for Home Assistant: tiles for every device, Zigbee right on the display, cameras – no custom integration</h3>
 

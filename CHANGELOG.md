@@ -19,11 +19,16 @@
 - Web-Editor: Reiter „Home Assistant“, HA-Entitäten in der Geräteliste, Symbolkatalog von Home Assistant
   (Material Design Icons) zum Nachladen einzelner Symbole. *(Beta)*
 - Kachel-Art „Nur Symbol“: ohne Rahmen und Text, wächst mit der Kachel, verhält sich wie die normale Kachel.
-- Kopfleiste umschaltbar auf „nur Einstellungs-Symbol“; Seiten wechseln dann durch Wischen. *(Beta)*
+- Kopfleiste umschaltbar auf „nur Einstellungs-Symbol“: Kacheln und Hintergrund reichen dann bis ganz nach oben,
+  Seiten wechseln durch Wischen, Punkte unten zeigen die Seite. *(Beta)*
 - Startbildschirm mit echtem Fortschritt (WLAN, Home Assistant, Geräte, Oberfläche).
 - Einrichtungs-WLAN `open-simple-HA-XXXX` mit Captive Portal unter 4.3.2.1 – nur zum Einrichten, sonst Heimnetz.
 - Tailscale *(Beta)*, Ton über den Lautsprecher-Anschluss *(Beta)*.
 - Diagnose auf Anfrage: Bildschirmfoto über die serielle Schnittstelle (`tools/shot.py`).
+
+### Behoben
+- Blättern durch Wischen nach links/rechts funktionierte auf dem großen Panel nicht (die Geste kam nicht beim
+  Kachelbereich an). *(Beta – Korrektur aufgespielt, am Gerät noch zu bestätigen)*
 
 ### Verbessert
 - Zustandsmeldungen an Home Assistant gehen über den schnellen Sendeweg.

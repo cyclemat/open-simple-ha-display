@@ -2102,6 +2102,9 @@ void ui_init() {
   // LVGL reicht Gesten an das Elternobjekt weiter (GESTURE_BUBBLE ist Standard), sie kommen also beim Bildschirm an
   lv_obj_add_event_cb(s_scr, gesture_cb, LV_EVENT_GESTURE, nullptr);
 #else
+  // LVGL setzt GESTURE_BUBBLE fuer jedes Objekt mit Elternteil – ohne das Loeschen hier wandert die Wischgeste am
+  // Kachelbereich vorbei bis zum Bildschirm, und Blaettern durch Wischen ginge nie (2026-11-27)
+  lv_obj_clear_flag(s_content, LV_OBJ_FLAG_GESTURE_BUBBLE);
   lv_obj_add_event_cb(s_content, gesture_cb, LV_EVENT_GESTURE, nullptr);
 #endif
 
@@ -2157,7 +2160,13 @@ static void bar_apply() {
     lv_obj_add_flag(s_status, LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_style_bg_opa(s_bar, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(s_bar, 0, 0);
+    // Kacheln duerfen bis ganz nach oben: Inhalt ueber den ganzen Bildschirm, das Einstellungs-Symbol liegt darueber
+    lv_obj_set_pos(s_content, 0, 0);
+    lv_obj_set_size(s_content, LCD_H_RES, LCD_V_RES);
+    lv_obj_move_foreground(s_bar);
   } else {
+    lv_obj_set_pos(s_content, 0, UI_TOPBAR_H);
+    lv_obj_set_size(s_content, LCD_H_RES, UI_CONTENT_H);
     lv_obj_clear_flag(s_tabs, LV_OBJ_FLAG_HIDDEN);
     lv_obj_clear_flag(s_status, LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_style_border_width(s_bar, 1, 0);

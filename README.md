@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/GitHub-Banner.png" alt="open-simple-HA Display – Touch-Wanddisplay für Home Assistant" width="100%">
+</p>
+
 <h1 align="center">open-simple-HA Display</h1>
 <h3 align="center">Touch-Wanddisplay für Home Assistant: Kacheln für alle Geräte, Zigbee direkt am Display, Kameras – ohne eigene Integration</h3>
 
