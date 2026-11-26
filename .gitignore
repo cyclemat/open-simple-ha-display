@@ -1,0 +1,26 @@
+# Bauen (PlatformIO / ESP-IDF erzeugt das selbst)
+.pio/
+.dummy/
+managed_components/
+dependencies.lock
+/CMakeLists.txt
+sdkconfig.*
+src/generated/
+web/build/
+h2/.pio/
+
+# Editor / Werkzeuge
+.vscode/
+__pycache__/
+*.pyc
+
+# Logs und Reste
+*.log
+screenshot_*.bmp
+
+# Lokale Kopien der zuletzt gebauten Firmware (tools/upload_wait.py)
+release/lokal/
+
+# Private Arbeitsnotizen
+/CLAUDE.md
+/docs/claude-notizen.md
