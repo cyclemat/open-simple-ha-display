@@ -4,6 +4,8 @@
   python tools/make_release.py            (nach "pio run" und "pio run -d h2"; was nicht gebaut ist, wird uebersprungen)
   python tools/make_release.py h2         nur das Zigbee-Modul
   python tools/make_release.py display    nur das Display
+  python tools/make_release.py drivers    nur die Geraetetreiber neu in release/zigbee-modul-h2.bin einsetzen
+                                          (ohne Build des Moduls – fuer den GitHub-Lauf "Zigbee-Geraeteliste")
 
 release/open-simple-ha-display.bin        komplett (Bootloader + Partitionen + Firmware), ab Adresse 0x0 – loescht Einstellungen
 release/ota/open-simple-ha-display.bin    nur die Firmware – Update ueber die Weboberflaeche bzw. ab 0x10000
@@ -75,6 +77,24 @@ def h2():
     json.dump(upd, open(os.path.join(mdir, "h2-update.json"), "w", encoding="utf-8"))
     when = time.strftime("%Y-%m-%d %H:%M", time.localtime(os.path.getmtime(os.path.join(H2_BUILD, "firmware.bin"))))
     print("Zigbee-Modul %s (%s) in release/ abgelegt, Manifeste in flasher/m/ geschrieben" % (ver, when))
+
+
+def drivers():
+    """Neue release/zb_drivers.bin in das Komplett-Abbild des Moduls einsetzen; das Programm davor bleibt unveraendert."""
+    img = os.path.join(REL, H2_NAME + ".bin")
+    drv = os.path.join(REL, "zb_drivers.bin")
+    for f in (img, drv):
+        if not os.path.isfile(f):
+            sys.exit("Fehlt: " + os.path.relpath(f, ROOT))
+    d = open(drv, "rb").read()
+    if d[:4] != b"SOCZ":
+        sys.exit("release/zb_drivers.bin ist kein Treiberpaket")
+    old = open(img, "rb").read()
+    if len(old) < H2_DRV_OFF:
+        sys.exit("release/%s.bin ist kuerzer als erwartet" % H2_NAME)
+    with open(img, "wb") as f:
+        f.write(old[:H2_DRV_OFF] + d)
+    print("Geraetetreiber (%d Byte) in release/%s.bin eingesetzt" % (len(d), H2_NAME))
 
 
 def display_en():
@@ -165,8 +185,10 @@ def display():
 
 def main():
     what = sys.argv[1] if len(sys.argv) > 1 else "all"
+    if what == "drivers":
+        return drivers()
     if what not in ("all", "display", "h2"):
-        sys.exit("Aufruf: python tools/make_release.py [display|h2]")
+        sys.exit("Aufruf: python tools/make_release.py [display|h2|drivers]")
     if what in ("all", "display"):
         display()
         display_en()

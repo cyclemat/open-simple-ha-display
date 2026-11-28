@@ -1,0 +1,130 @@
+# Firmware bauen und veroeffentlichen: Display deutsch + englisch (ESP32-P4) und Zigbee-Modul (ESP32-H2).
+# Legt die Dateien in release/ ab, schreibt die Manifeste des Web-Flashers (flasher/m/) und stoesst die Seite an –
+# danach bietet der Online-Flasher die neue Firmware an:
+#   https://cyclemat.github.io/open-simple-ha-display/flasher/
+#
+# Laeuft nur von Hand (Actions -> "Firmware bauen" -> Run workflow). Der erste Lauf dauert lange (Pakete laden,
+# zwei vollstaendige Builds), spaetere sind dank Zwischenspeicher schneller.
+name: Firmware bauen
+
+on:
+  workflow_dispatch:
+    inputs:
+      display:
+        description: "Display bauen (deutsch und englisch)"
+        type: boolean
+        default: true
+      modul:
+        description: "Zigbee-Modul bauen"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: release-dateien
+  cancel-in-progress: false
+
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      PANEL_UPLOAD_NOWAIT: "1"
+      PYTHONUTF8: "1"
+    steps:
+      # Der Runner hat nur ~14 GB frei; Pakete und zwei Builds brauchen Platz
+      - name: Platz schaffen
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Dieselbe Plattform wie lokal (55.03.312). "stable" wandert mit und baut dann anders als getestet.
+      - name: Plattform festhalten
+        run: |
+          sed -i 's#releases/download/stable/platform-espressif32.zip#releases/download/55.03.312/platform-espressif32.zip#' platformio.ini h2/platformio.ini
+          grep -n "platform-espressif32.zip" platformio.ini h2/platformio.ini
+
+      # Die pioarduino-Plattform braucht "PlatformIO Core >= 6.2.0"; die neueste Fassung meldet sich als Vorabversion
+      # und wird abgelehnt. Deshalb fest 6.2.0 in eigener Umgebung (wie im Build von Simple Open Camper erprobt).
+      - name: PlatformIO installieren
+        run: |
+          python -m venv ~/.platformio/penv
+          ~/.platformio/penv/bin/pip install "platformio==6.2.0" "pioarduino==6.2.0"
+          echo "$HOME/.platformio/penv/bin" >> "$GITHUB_PATH"
+
+      - name: Zwischenspeicher (Plattform, Pakete)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio/platforms
+            ~/.platformio/packages
+            ~/.platformio/.cache
+            .pio/packages
+            .pio/libdeps
+            h2/.pio/libdeps
+          key: pio-${{ hashFiles('platformio.ini', 'h2/platformio.ini') }}-${{ github.sha }}
+          restore-keys: |
+            pio-${{ hashFiles('platformio.ini', 'h2/platformio.ini') }}-
+            pio-
+
+      # Nach jedem Build gleich einsammeln: der naechste "pio run" kann den Build-Ordner leeren.
+      - name: Display deutsch
+        if: ${{ inputs.display }}
+        run: |
+          pio --version
+          pio run -e ha-display-p4
+          grep -q "Hi ESP" src/generated/wn_model.h || { echo "Aufweckwort-Modell fehlt in wn_model.h"; exit 1; }
+          python tools/make_release.py display
+
+      - name: Display englisch
+        if: ${{ inputs.display }}
+        run: |
+          pio run -e ha-display-p4-en
+          python tools/make_release.py display
+          test -f release/ota/open-simple-ha-display-en.bin
+
+      - name: Zigbee-Modul
+        if: ${{ inputs.modul }}
+        run: |
+          pio run -d h2
+          python tools/make_release.py h2
+
+      - name: Ergebnis
+        run: |
+          ls -l release release/ota flasher/m
+          {
+            echo "## Firmware $(grep -o 'SOC_VERSION *"[^"]*"' src/soc_version.h | grep -o '"[^"]*"' | tr -d '"')"
+            echo
+            echo '| Datei | Größe |'
+            echo '|---|---|'
+            for f in release/*.bin release/ota/*.bin; do echo "| \`$f\` | $(( $(stat -c %s "$f") / 1024 )) KB |"; done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Hochladen
+        run: |
+          git config user.name "cyclemat"
+          git config user.email "6072436+cyclemat@users.noreply.github.com"
+          git add release flasher/m flasher/boot_app0.bin
+          if git diff --cached --quiet; then
+            echo "Keine Aenderung an den Firmware-Dateien"
+          else
+            V=$(grep -o 'SOC_VERSION *"[^"]*"' src/soc_version.h | grep -o '"[^"]*"' | tr -d '"')
+            git commit -m "Firmware $V aus dem GitHub-Lauf (Display deutsch/englisch, Zigbee-Modul)"
+            git pull --rebase --autostash
+            git push
+          fi
+
+      # Ein Push aus einem Lauf loest die Seite nicht immer von selbst aus – deshalb ausdruecklich anstossen.
+      - name: Online-Flasher aktualisieren
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" --jq .status || echo "Seite wurde nicht angestossen – sie aktualisiert sich beim naechsten Push"

@@ -59,6 +59,14 @@
 
 - Web-Flasher online: https://cyclemat.github.io/open-simple-ha-display/flasher/ (GitHub Pages).
 
+- Zigbee-Geräteliste im Wiki: alle Geräte aus der Gerätedatenbank des Moduls mit Einstufung (berechnet, nicht
+  einzeln getestet). GitHub-Lauf „Zigbee-Geraeteliste“ (von Hand zu starten) holt die neueste Datenbank von
+  Zigbee2MQTT, erneuert `release/zb_drivers.bin`, setzt sie in `release/zigbee-modul-h2.bin` ein und schreibt die
+  Liste im Wiki neu. *(Beta – der Lauf ist eingerichtet, aber noch nie gestartet)*
+- GitHub-Lauf „Firmware bauen“ (von Hand zu starten): baut Display deutsch und englisch sowie das Zigbee-Modul, legt
+  die Dateien in `release/` ab und aktualisiert den Online-Flasher. *(Beta – eingerichtet, noch nie gelaufen)*
+- ESPHome-Media-Player: Wiedergabe aus Music Assistant bestätigt.
+
 ### Behoben
 - Zigbee-Kanalwechsel: Das Modul forderte die Geräte zum Wechsel auf, blieb aber selbst auf dem alten Kanal. Jetzt
   wechselt es mit und behält den Kanal auch nach einem Neustart. (Am Modul getestet: 17 → 22, Neustart, weiter 22.)

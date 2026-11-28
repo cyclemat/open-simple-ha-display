@@ -1,0 +1,100 @@
+# Zigbee-Geraeteliste erneuern: holt die Geraetedatenbank von Zigbee2MQTT (zigbee-herdsman-converters, MIT), erzeugt
+# daraus die Treiberdatei des Zigbee-Moduls, setzt sie in die Firmware-Datei des Moduls ein und schreibt die
+# Geraeteliste im Wiki neu. Laeuft nur von Hand (Actions -> "Zigbee-Geraeteliste" -> Run workflow).
+#
+# Danach liefert der Web-Flasher die neue Treiberdatei aus ("Nur Firmware (Update)" beim Zigbee-Modul). Am Display
+# funktionieren neue Geraete erst, wenn das Modul damit aktualisiert wurde.
+name: Zigbee-Geraeteliste
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version von zigbee-herdsman-converters (leer = neueste)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: release-dateien
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Projekt holen
+        uses: actions/checkout@v4
+
+      - name: Wiki holen
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}.wiki
+          path: wiki
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Geraetedatenbank laden
+        env:
+          WANT: ${{ inputs.version }}
+        run: |
+          VER="$WANT"
+          if [ -z "$VER" ]; then VER="$(npm view zigbee-herdsman-converters version)"; fi
+          case "$VER" in *[!0-9.]*|"") echo "Ungueltige Version: $VER"; exit 1 ;; esac
+          echo "Version $VER (bisher $(cat tools/z2m_version.txt))"
+          mkdir -p "$RUNNER_TEMP/zhc"
+          npm install --no-audit --no-fund --ignore-scripts --prefix "$RUNNER_TEMP/zhc" "zigbee-herdsman-converters@$VER"
+          echo "ZHC_VER=$VER" >> "$GITHUB_ENV"
+
+      - name: Treiberdatei erzeugen
+        run: |
+          node tools/z2m_drivers.js "$RUNNER_TEMP/zhc/node_modules" release/zb_drivers.bin "$RUNNER_TEMP/bericht.md"
+          cat "$RUNNER_TEMP/bericht.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "$ZHC_VER" > tools/z2m_version.txt
+
+      - name: In die Firmware-Datei des Moduls einsetzen
+        run: python tools/make_release.py drivers
+
+      - name: Geraeteliste im Wiki schreiben
+        run: python tools/zb_wiki_list.py release/zb_drivers.bin wiki wiki
+
+      - name: Projekt hochladen
+        run: |
+          git config user.name "cyclemat"
+          git config user.email "6072436+cyclemat@users.noreply.github.com"
+          git add release/zb_drivers.bin release/zigbee-modul-h2.bin tools/z2m_version.txt
+          if git diff --cached --quiet; then
+            echo "Treiberdatei unveraendert"
+          else
+            git commit -m "Zigbee-Geraetetreiber: zigbee-herdsman-converters $ZHC_VER"
+            git pull --rebase --autostash
+            git push
+          fi
+
+      # Ein Push aus einem Lauf loest die Seite nicht immer von selbst aus – deshalb ausdruecklich anstossen.
+      - name: Online-Flasher aktualisieren
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" --jq .status || echo "Seite wurde nicht angestossen"
+
+      - name: Wiki hochladen
+        working-directory: wiki
+        run: |
+          git config user.name "cyclemat"
+          git config user.email "6072436+cyclemat@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Wiki unveraendert"
+          else
+            git commit -m "Zigbee-Geraeteliste: zigbee-herdsman-converters $ZHC_VER"
+            git push
+          fi
