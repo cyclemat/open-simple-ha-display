@@ -44,6 +44,10 @@ ol{margin:0;padding-left:20px;color:var(--tx2)}
 ol li{margin:4px 0}
 ol b{color:var(--tx)}
 .ver{color:var(--tx2);font-size:13px}
+.fwl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px;color:var(--tx2);font-size:14px}
+.fwl button{border:1px solid var(--line);background:transparent;color:var(--tx2);font:inherit;font-weight:600;font-size:14px;
+  padding:8px 16px;border-radius:999px;cursor:pointer;min-height:40px}
+.fwl button.act{border-color:var(--blue);color:var(--tx)}
 [data-en]{display:none}
 body.en [data-en]{display:revert}
 body.en [data-de]{display:none}
@@ -68,12 +72,16 @@ body.en [data-de]{display:none}
       <span data-de>ELECROW CrowPanel Advanced 7" (1024 × 600). USB-C-Buchse des Displays verwenden, nicht die des Zigbee-Moduls.</span>
       <span data-en>ELECROW CrowPanel Advanced 7" (1024 × 600). Use the display's USB-C port, not the one on the Zigbee module.</span>
     </p>
+    <div class="fwl">
+      <span><span data-de>Sprache der Firmware</span><span data-en>Firmware language</span></span>
+      <button id="fde" class="act">Deutsch</button><button id="fen">English</button>
+    </div>
     <div class="btns">
       <div class="opt">
         <b><span data-de>Nur Firmware (Update)</span><span data-en>Firmware only (update)</span></b>
         <p><span data-de>Für eingerichtete Geräte: Einstellungen, WLAN und Kacheln bleiben erhalten.</span>
            <span data-en>For devices already set up: settings, Wi-Fi and tiles are kept.</span></p>
-        <esp-web-install-button manifest="m/display-update.json">
+        <esp-web-install-button id="mUpd" manifest="m/display-update.json">
           <button slot="activate" class="btn p"><span data-de>Update aufspielen</span><span data-en>Install update</span></button>
           <span slot="unsupported" class="hint err"><span data-de>Dieser Browser kann kein USB-Flashen – bitte Chrome oder Edge am PC.</span><span data-en>This browser cannot flash over USB – please use Chrome or Edge on a PC.</span></span>
           <span slot="not-allowed" class="hint err"><span data-de>Nur über https bzw. http://localhost möglich (Startskript flasher.bat benutzen).</span><span data-en>Only possible via https or http://localhost (use flasher.bat).</span></span>
@@ -83,7 +91,7 @@ body.en [data-de]{display:none}
         <b><span data-de>Komplett (neu einrichten)</span><span data-en>Complete (set up from scratch)</span></b>
         <p class="warn"><span data-de>Für neue Geräte. Löscht alle Einstellungen: WLAN, Passwörter, Kacheln, Token.</span>
            <span data-en>For new devices. Erases all settings: Wi-Fi, passwords, tiles, token.</span></p>
-        <esp-web-install-button manifest="m/display-komplett.json">
+        <esp-web-install-button id="mFull" manifest="m/display-komplett.json">
           <button slot="activate" class="btn danger"><span data-de>Komplett aufspielen</span><span data-en>Install complete image</span></button>
           <span slot="unsupported" class="hint err"><span data-de>Dieser Browser kann kein USB-Flashen – bitte Chrome oder Edge am PC.</span><span data-en>This browser cannot flash over USB – please use Chrome or Edge on a PC.</span></span>
           <span slot="not-allowed" class="hint err"><span data-de>Nur über https bzw. http://localhost möglich (Startskript flasher.bat benutzen).</span><span data-en>Only possible via https or http://localhost (use flasher.bat).</span></span>
@@ -153,11 +161,22 @@ const setLang = en => {
   document.getElementById('len').classList.toggle('act', en);
   try { localStorage.setItem('osha-flasher-lang', en ? 'en' : 'de'); } catch (e) { /* ohne Speicher */ }
 };
-document.getElementById('lde').onclick = () => setLang(false);
-document.getElementById('len').onclick = () => setLang(true);
+// Sprache der Display-Firmware: eigene Dateien je Sprache (deutsch ohne Zusatz, englisch "-en")
+const setFw = en => {
+  document.getElementById('fde').classList.toggle('act', !en);
+  document.getElementById('fen').classList.toggle('act', en);
+  document.getElementById('mUpd').setAttribute('manifest', en ? 'm/display-en-update.json' : 'm/display-update.json');
+  document.getElementById('mFull').setAttribute('manifest', en ? 'm/display-en-komplett.json' : 'm/display-komplett.json');
+};
+document.getElementById('fde').onclick = () => setFw(false);
+document.getElementById('fen').onclick = () => setFw(true);
+document.getElementById('lde').onclick = () => { setLang(false); setFw(false); };
+document.getElementById('len').onclick = () => { setLang(true); setFw(true); };
 let saved = null;
 try { saved = localStorage.getItem('osha-flasher-lang'); } catch (e) { /* ohne Speicher */ }
-setLang(saved ? saved === 'en' : !/^de/i.test(navigator.language || 'de'));
+const startEn = saved ? saved === 'en' : !/^de/i.test(navigator.language || 'de');
+setLang(startEn);
+setFw(startEn);
 fetch('../release/version.json', {cache: 'no-store'}).then(r => r.json()).then(v => {
   document.getElementById('ver').textContent = 'Firmware ' + v.version + (v.built ? ' · ' + v.built : '');
 }).catch(() => {});

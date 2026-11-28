@@ -52,6 +52,11 @@
   die Meldungen des Moduls. Der gewählte Kanal gilt auch, wenn das Netz neu gebildet wird.
   *(Beta – Display aufgespielt, Seiten noch nicht angesehen; Kanalwechsel nicht getestet)*
 
+- Englische Firmware als fertige Datei (`release/open-simple-ha-display-en.bin`, `ota/…-en.bin`); im Web-Flasher ist
+  die Sprache der Firmware wählbar. *(Beta – gebaut, am Gerät noch nicht durchgesehen)*
+- Wiki in Deutsch und Englisch unter `docs/wiki/` (Installation, Home Assistant, Zigbee, Sprachassistent und
+  ESPHome, Diagnose); README auf dem aktuellen Stand.
+
 ### Behoben
 - Zigbee-Kanalwechsel: Das Modul forderte die Geräte zum Wechsel auf, blieb aber selbst auf dem alten Kanal. Jetzt
   wechselt es mit und behält den Kanal auch nach einem Neustart. (Am Modul getestet: 17 → 22, Neustart, weiter 22.)

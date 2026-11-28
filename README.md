@@ -30,10 +30,12 @@
 
 ## 🚧 Frühe Beta – Tester und Ideen willkommen!
 
-Das Projekt ist ganz frisch. Die Grundfunktionen laufen am echten Gerät (Start, WLAN, Verbindung zu Home Assistant,
-Zigbee-Steckdose in Home Assistant, Symbol-Kachel, Startbildschirm). Vieles andere ist gebaut, aber **noch nicht oder
-nur kurz an echter Hardware getestet** – im Text mit *(Beta)* markiert. Den genauen Stand zeigt das
-**[CHANGELOG](CHANGELOG.md)**.
+Das Projekt ist ganz frisch. Am echten Gerät laufen: Start, WLAN, Kacheln aus Home Assistant, Kamera-Kacheln,
+Zigbee-Steckdose und Taster am Funkmodul (auch schnelles Schalten), Zigbee-Geräte in Home Assistant, Kanalwechsel,
+Spracherkennung über das Mikrofon. Vieles andere ist gebaut, aber **noch nicht oder nur kurz an echter Hardware
+getestet** – im Text mit *(Beta)* markiert. Den genauen Stand zeigt das **[CHANGELOG](CHANGELOG.md)**.
+
+📖 Ausführliche Anleitungen stehen im **[Wiki](docs/wiki/de/Home.md)**.
 
 ---
 
@@ -67,12 +69,19 @@ als Kacheln zeigt und bedient. Die Seiten baust du im Browser-Editor, den das Di
 - 🖼️ **Hintergrundbild je Seite**, bis zu acht Seiten, Wischen zum Blättern
 - 🔝 **Kopfleiste umschaltbar** *(Beta)*: voll (Seitenreiter, Uhr, Status) oder nur das Einstellungs-Symbol
 - 🌙 **Ruhezustand** mit Dimmen, Uhr oder Bildschirmschoner
+- ⚙️ **Einstellungen auch am Display**: Netzwerk, Home Assistant, MQTT, Anzeige, Ton, Zigbee, Sicherung, Info
 
 **Home Assistant**
 - 🔑 Anmeldung mit **langlebigem Zugangs-Token** an der WebSocket-API – das Display abonniert nur, was als Kachel
   aufliegt
 - 🐝 **Zigbee → Home Assistant** über MQTT: Lampen und Steckdosen schaltbar, alle Messwerte als Sensoren
 - 🔆 **Display-Helligkeit**, 🔔 **Ton abspielen** *(Beta)* und Lautstärke als Geräte in Home Assistant
+- 🎙️ **Sprachassistent** *(Beta)*: Mikrofon im Display, Aufweckwort am Gerät („Hi ESP“, „Alexa“, „Jarvis“,
+  „Computer“) oder aus Home Assistant, Antwort als Text und gesprochen
+- 🔌 **ESPHome-Schnittstelle** *(Beta)*: Das Display meldet sich zusätzlich als ESPHome-Gerät – Media Player für
+  Musik und Ansagen, Sprach-Satellit
+- 📡 **Zigbee-Funk einstellbar**: Kanal, Sendeleistung und Abfrage der Messwerte, dazu Kanalmessung und
+  Empfangsanzeige
 - 🔁 **Kein Daten-Kreislauf**: Das Display meldet nur, was an ihm selbst hängt
 
 **Editor im Browser**
@@ -109,7 +118,8 @@ Fertige Firmware per USB direkt aus dem Browser aufspielen – am PC mit Chrome 
   `https://cyclemat.github.io/open-simple-ha-display/flasher/`.
 
 „Nur Firmware (Update)“ behält alle Einstellungen, „Komplett“ richtet das Gerät neu ein und **löscht alle
-Einstellungen**. Die Dateien dazu liegen im Ordner [`release/`](release/).
+Einstellungen**. Die Firmware gibt es **deutsch und englisch** – die Sprache wählst du im Flasher. Die Dateien dazu
+liegen im Ordner [`release/`](release/) (englisch mit dem Zusatz `-en`).
 
 Das **Zigbee-Modul** (ESP32-H2) hat im Flasher eine eigene Karte *(Beta)*: über die USB-C-Buchse des Moduls
 aufspielen, zuerst das Modul, dann das Display. Beim Update bleiben das Zigbee-Netz und die angelernten Geräte.
@@ -183,6 +193,30 @@ Lautsprecher (4–8 Ω) an die Lautsprecher-Buchse des Displays. In Home Assista
 „Ton“ des Displays aufrufen, Nachricht `gong`, `beep`, `alarm`, `stop` oder der Name einer MP3-Datei aus dem Ordner
 `/sounds` der SD-Karte.
 
+### 🎙️ Sprachassistent *(Beta)*
+**Einstellungen → Home Assistant → Sprachassistent**. Das Display hört über sein eingebautes Mikrofon zu und schickt
+die Frage an den Assistenten von Home Assistant (dort müssen Spracherkennung und – für die gesprochene Antwort –
+Sprachausgabe eingerichtet sein). Aufweckwort am Display: „Hi ESP“, „Alexa“, „Jarvis“ oder „Computer“; alternativ
+erkennt Home Assistant das Wort (openWakeWord). Springt der Assistent von selbst an, die **Strenge** erhöhen.
+Die Antwort erscheint als Text; für die gesprochene Antwort braucht das Display einen Lautsprecher.
+
+### 🔌 ESPHome-Schnittstelle *(Beta)*
+**Einstellungen → Home Assistant → ESPHome-Schnittstelle** einschalten. Home Assistant findet das Display dann unter
+*Geräte & Dienste* als ESPHome-Gerät (Port 6053, ohne Schlüssel) mit einem **Media Player** für Musik und Ansagen und
+– wenn der Sprachassistent auf „ESPHome“ steht – als **Sprach-Satellit**. Die Verbindung über das Zugangs-Token
+(Kacheln) und MQTT (Zigbee) bleibt daneben bestehen. Es ist eine eigene Umsetzung des Protokolls, kein ESPHome-Code.
+
+### 📡 Zigbee-Funk
+**Einstellungen → Zigbee → Funk** (am Display und im Editor):
+- **Kanal** 11–26 – die Geräte ziehen mit um. Zigbee teilt sich das 2,4-GHz-Band mit dem WLAN; neben WLAN-Kanal 1, 6
+  und 11 sind die Zigbee-Kanäle 15, 20 und 25 meist am ruhigsten. „Kanäle messen“ zeigt, wo es still ist.
+- **Sendeleistung** und **Messwerte abfragen** (Leistung, Spannung, Zähler von Geräten, die nicht selbst melden)
+- **Empfang prüfen** zeigt Empfangsstärke und Verbindungsgüte je Gerät, dazu Zähler für Sendefehler
+- Schaltbefehle gehen je Gerät geordnet hinaus; bei schnellem Tippen zählt der letzte Wunsch
+
+> 💡 Reagieren Zigbee-Geräte verzögert oder gar nicht: zuerst „Kanäle messen“ und auf einen ruhigen Kanal wechseln.
+> Im Test war genau das die Ursache (WLAN auf dem Zigbee-Kanal).
+
 ### 🔝 Kopfleiste *(Beta)*
 **Einstellungen → Anzeige → Kopfleiste**: „Nur das Einstellungs-Symbol zeigen“ blendet Seitenreiter, Uhr und
 Statussymbole aus. Zwischen den Seiten wechselst du dann durch Wischen; unten zeigen Punkte die aktuelle Seite.
@@ -194,20 +228,23 @@ unter seiner 100.x-Adresse erreichbar.
 ### 🛠 Wartung und Diagnose
 - **Update:** Einstellungen → Info → Firmware-Datei wählen (Einstellungen bleiben erhalten)
 - **Zurücksetzen des Web-Passworts:** am Display unter Einstellungen → Netzwerk
-- **Serielle Konsole** (115200 Baud): `help` zeigt die Befehle, z. B. `debug`, `zb`, `zb trace`
+- **Serielle Konsole** (115200 Baud): `help` zeigt die Befehle, z. B. `debug`, `zb`, `zb nb`, `zb scan`, `voice`, `esph`
 - **Bildschirmfoto** über USB: `python tools/shot.py COM5 bild.png`
 
 ---
 
 ## ⚠ Bekannte Einschränkungen
 
-- Rückmeldungen von Zigbee-Geräten kamen im Test teils stark verspätet am Funkmodul an. Das Display fängt falsche
-  Anzeigen ab (60 Sekunden gilt der zuletzt gesendete Befehl); die Ursache ist noch nicht geklärt.
+- Zigbee auf einem vom WLAN belegten Kanal: Rückmeldungen kommen verspätet oder gar nicht. Abhilfe: Kanal wechseln
+  (Einstellungen → Zigbee → Funk).
+- Batteriegeräte folgen einem Kanalwechsel erst beim nächsten Aufwachen; manche müssen neu angelernt werden.
 - Einstellungen von Zigbee-Geräten lassen sich nur am Display ändern, nicht aus Home Assistant. Taster-Aktionen
   kommen dort als einfacher Sensor an.
 - Alarmanlagen mit Code lassen sich nicht schalten.
-- Die englischen Texte für die neuen Funktionen fehlen noch (Display und Editor zeigen dort Deutsch).
-- Sprachassistent und Sprachausgabe aus Home Assistant gibt es noch nicht.
+- Die englische Firmware ist gebaut, aber noch nicht am Gerät durchgesehen; einzelne Texte können noch deutsch sein.
+- Sprachassistent: Spracherkennung und Antworttext sind am Gerät getestet; Aufweckwort, gesprochene Antwort,
+  Media Player und Sprach-Satellit über ESPHome noch nicht. Keine Echo-Unterdrückung.
+- Die ESPHome-Schnittstelle ist unverschlüsselt (kein Noise-Schlüssel).
 
 ---
 
@@ -220,6 +257,7 @@ unter seiner 100.x-Adresse erreichbar.
 | Arduino-ESP32 / ESP-IDF | [espressif](https://github.com/espressif/arduino-esp32) | Apache-2.0 |
 | microlink, WireGuard für lwIP (Tailscale) | `src/third_party/microlink` | MIT / BSD |
 | minimp3 | [lieff/minimp3](https://github.com/lieff/minimp3) | CC0 |
+| WakeNet (Aufweckwörter), Modelle in `assets/wakenet` | [espressif/esp-sr](https://github.com/espressif/esp-sr) | Espressif MIT (nur für Espressif-Chips) |
 | Inter (Schrift) | [rsms/inter](https://github.com/rsms/inter) | SIL OFL 1.1 |
 | Phosphor Icons (eingebaute Symbole) | [phosphor-icons](https://github.com/phosphor-icons/core) | MIT |
 | Material Design Icons (nur auf Wunsch nachgeladen) | [Pictogrammers](https://pictogrammers.com/library/mdi/) | Apache-2.0 |
@@ -227,6 +265,8 @@ unter seiner 100.x-Adresse erreichbar.
 Die Namen der Zigbee-Werte folgen [Zigbee2MQTT](https://www.zigbee2mqtt.io/) (nur das Protokollwissen, eigener Code).
 Die Geräteliste des Zigbee-Moduls (`release/zb_drivers.bin`) ist aus
 [zigbee-herdsman-converters](https://github.com/Koenkk/zigbee-herdsman-converters) (MIT) erzeugt.
+Die ESPHome-Schnittstelle ist eine eigene Umsetzung nach der Protokollbeschreibung aus
+[aioesphomeapi](https://github.com/esphome/aioesphomeapi) (MIT) – ohne Code aus ESPHome.
 
 ---
 

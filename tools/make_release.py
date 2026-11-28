@@ -8,6 +8,8 @@
 release/open-simple-ha-display.bin        komplett (Bootloader + Partitionen + Firmware), ab Adresse 0x0 – loescht Einstellungen
 release/ota/open-simple-ha-display.bin    nur die Firmware – Update ueber die Weboberflaeche bzw. ab 0x10000
 release/ota/bootloader.bin, partitions.bin  fuer "Nur Firmware" im Web-Flasher (Einstellungen bleiben)
+release/open-simple-ha-display-en.bin, release/ota/open-simple-ha-display-en.bin   dasselbe mit englischer Oberflaeche
+                                          (Umgebung ha-display-p4-en; Bootloader und Partitionen sind gleich)
 
 release/zigbee-modul-h2.bin               Zigbee-Modul ESP32-H2 komplett (Programm + Geraetetreiber), ab 0x0
 release/ota/zigbee-modul-h2.bin           nur das Programm des Moduls (0x10000)
@@ -75,6 +77,36 @@ def h2():
     print("Zigbee-Modul %s (%s) in release/ abgelegt, Manifeste in flasher/m/ geschrieben" % (ver, when))
 
 
+def display_en():
+    """Englische Fassung: eigene Firmware-Dateien und Manifeste, Bootloader/Partitionen wie bei der deutschen."""
+    build = os.path.join(ROOT, ".pio", "build", ENV + "-en")
+    for n in ["firmware.factory.bin", "firmware.bin"]:
+        if not os.path.isfile(os.path.join(build, n)):
+            print("Display (englisch) uebersprungen – nicht gebaut (pio run -e %s-en)" % ENV)
+            return
+    name = NAME + "-en"
+    os.makedirs(os.path.join(REL, "ota"), exist_ok=True)
+    shutil.copyfile(os.path.join(build, "firmware.factory.bin"), os.path.join(REL, name + ".bin"))
+    shutil.copyfile(os.path.join(build, "firmware.bin"), os.path.join(REL, "ota", name + ".bin"))
+    ver = version()
+    mdir = os.path.join(ROOT, "flasher", "m")
+    os.makedirs(mdir, exist_ok=True)
+    full = {"name": "open-simple-HA Display (English)", "version": ver, "new_install_prompt_erase": True,
+            "new_install_improv_wait_time": 0,
+            "builds": [{"chipFamily": "ESP32-P4", "parts": [{"path": "../../release/%s.bin" % name, "offset": 0}]}]}
+    upd = {"name": "open-simple-HA Display (English)", "version": ver, "new_install_prompt_erase": False,
+           "new_install_improv_wait_time": 0,
+           "builds": [{"chipFamily": "ESP32-P4", "parts": [
+               {"path": "../../release/ota/bootloader.bin", "offset": 0x2000},
+               {"path": "../../release/ota/partitions.bin", "offset": 0x8000},
+               {"path": "../boot_app0.bin", "offset": 0xE000},
+               {"path": "../../release/ota/%s.bin" % name, "offset": 0x10000}]}]}
+    json.dump(full, open(os.path.join(mdir, "display-en-komplett.json"), "w", encoding="utf-8"))
+    json.dump(upd, open(os.path.join(mdir, "display-en-update.json"), "w", encoding="utf-8"))
+    when = time.strftime("%Y-%m-%d %H:%M", time.localtime(os.path.getmtime(os.path.join(build, "firmware.bin"))))
+    print("Release %s englisch (%s) in release/ abgelegt, Manifeste in flasher/m/ geschrieben" % (ver, when))
+
+
 def display():
     need = ["firmware.factory.bin", "firmware.bin", "bootloader.bin", "partitions.bin"]
     for n in need:
@@ -94,12 +126,15 @@ def display():
         f.write("# Fertige Firmware – Version %s\n\nGebaut am %s.\n\n" % (ver, when) +
                 "- **`%s.bin`** – komplett, per USB ab Adresse `0x0`. **Löscht alle Einstellungen.**\n" % NAME +
                 "- **`ota/%s.bin`** – nur die Firmware: Update über die Weboberfläche (Einstellungen → Info) oder per USB ab "
-                "`0x10000`. Einstellungen bleiben.\n\n" % NAME +
+                "`0x10000`. Einstellungen bleiben.\n" % NAME +
+                "- **`%s-en.bin`**, **`ota/%s-en.bin`** – dasselbe mit englischer Oberfläche.\n\n" % (NAME, NAME) +
                 "Am einfachsten über den Web-Flasher im Ordner `flasher/` (Chrome oder Edge am PC).\n\n---\n\n"
                 "# Ready-made firmware – version %s\n\nBuilt on %s.\n\n" % (ver, when) +
                 "- **`%s.bin`** – complete image, via USB at address `0x0`. **Erases all settings.**\n" % NAME +
                 "- **`ota/%s.bin`** – firmware only: update through the web UI (Settings → Info) or via USB at `0x10000`. "
                 "Settings are kept.\n" % NAME +
+                "- **`%s-en.bin`**, **`ota/%s-en.bin`** – the same with the English user interface "
+                "(the files without `-en` are German).\n" % (NAME, NAME) +
                 "\n---\n\n# Zigbee-Modul (ESP32-H2) / Zigbee module\n\n"
                 "- **`%s.bin`** – komplett (Programm + Gerätetreiber), über die USB-C-Buchse des Moduls ab `0x0`. "
                 "Wird vorher alles gelöscht, ist das Zigbee-Netz weg (Geräte neu anlernen). / complete image "
@@ -134,6 +169,7 @@ def main():
         sys.exit("Aufruf: python tools/make_release.py [display|h2]")
     if what in ("all", "display"):
         display()
+        display_en()
     if what in ("all", "h2"):
         h2()
 

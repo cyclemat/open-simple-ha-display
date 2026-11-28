@@ -30,13 +30,15 @@
 
 ## 🚧 Early beta – testers and ideas welcome!
 
-This project is brand new. The basics run on the real device (boot, Wi-Fi, connection to Home Assistant, a Zigbee
-plug showing up in Home Assistant, icon-only tile, boot screen). Much of the rest is built but **not yet, or only
-briefly, tested on real hardware** – marked *(beta)* below. The exact state is in the
-**[CHANGELOG](CHANGELOG.md)** (German).
+This project is brand new. Running on the real device: boot, Wi-Fi, tiles from Home Assistant, camera tiles, a
+Zigbee plug and a button on the radio module (fast switching too), Zigbee devices in Home Assistant, channel change,
+speech recognition through the microphone. Much of the rest is built but **not yet, or only briefly, tested on real
+hardware** – marked *(beta)* below. The exact state is in the **[CHANGELOG](CHANGELOG.md)** (German).
 
-> ℹ️ The on-screen texts and the editor are German first. English texts for the new Home Assistant features are
-> still missing and show up in German for now.
+📖 Detailed guides are in the **[wiki](docs/wiki/en/Home.md)**.
+
+> ℹ️ There is a German and an English firmware. The English one is built but has not been reviewed on the device
+> yet – a few texts may still show up in German.
 
 ---
 
@@ -68,12 +70,19 @@ controls its devices as tiles. You build the pages in a browser editor served by
 - 🖼️ **Background image per page**, up to eight pages, swipe to change
 - 🔝 **Switchable top bar** *(beta)*: full (page tabs, clock, status) or just the settings icon
 - 🌙 **Idle mode** with dimming, clock or screensaver
+- ⚙️ **Settings on the display too**: network, Home Assistant, MQTT, display, sound, Zigbee, backup, info
 
 **Home Assistant**
 - 🔑 Signs in with a **long-lived access token** on the WebSocket API – the display only subscribes to what is
   placed as a tile
 - 🐝 **Zigbee → Home Assistant** via MQTT: lights and plugs switchable, all readings as sensors
 - 🔆 **Display brightness**, 🔔 **play sound** *(beta)* and volume as devices in Home Assistant
+- 🎙️ **Voice assistant** *(beta)*: microphone in the display, wake word on the device (“Hi ESP”, “Alexa”, “Jarvis”,
+  “Computer”) or from Home Assistant, reply as text and spoken
+- 🔌 **ESPHome interface** *(beta)*: the display additionally shows up as an ESPHome device – media player for music
+  and announcements, voice satellite
+- 📡 **Configurable Zigbee radio**: channel, transmit power and polling of measurements, plus channel scan and
+  reception readout
 - 🔁 **No data loop**: the display only reports what is attached to itself
 
 **Browser editor**
@@ -110,7 +119,8 @@ Flash the ready-made firmware over USB straight from the browser – on a PC wit
   `https://cyclemat.github.io/open-simple-ha-display/flasher/`.
 
 “Firmware only (update)” keeps all settings; “Complete” sets the device up from scratch and **erases all
-settings**. The files are in the [`release/`](release/) folder.
+settings**. The firmware comes in **German and English** – pick the language in the flasher. The files are in the
+[`release/`](release/) folder (English ones end in `-en`).
 
 The **Zigbee module** (ESP32-H2) has its own card in the flasher *(beta)*: flash it through the module's own
 USB-C port, module first, then the display. An update keeps the Zigbee network and the paired devices.
@@ -183,6 +193,30 @@ Connect a speaker (4–8 Ω) to the display's speaker socket. In Home Assistant 
 notification with the message `gong`, `beep`, `alarm`, `stop` or the name of an MP3 file in the SD card's `/sounds`
 folder.
 
+### 🎙️ Voice assistant *(beta)*
+**Settings → Home Assistant → Voice assistant**. The display listens through its built-in microphone and sends your
+question to Home Assistant's assistant (speech-to-text and – for the spoken reply – text-to-speech must be set up
+there). Wake word on the display: “Hi ESP”, “Alexa”, “Jarvis” or “Computer”; alternatively Home Assistant detects
+the word (openWakeWord). If the assistant starts by itself, raise the **strictness**. The reply is shown as text;
+the spoken reply needs a speaker on the display.
+
+### 🔌 ESPHome interface *(beta)*
+Enable **Settings → Home Assistant → ESPHome interface**. Home Assistant then finds the display under
+*Devices & services* as an ESPHome device (port 6053, no key) with a **media player** for music and announcements
+and – if the voice assistant is set to “ESPHome” – as a **voice satellite**. The access-token connection (tiles) and
+MQTT (Zigbee) stay in place alongside. It is an independent implementation of the protocol, not ESPHome code.
+
+### 📡 Zigbee radio
+**Settings → Zigbee → Radio** (on the display and in the editor):
+- **Channel** 11–26 – the devices move along. Zigbee shares the 2.4 GHz band with Wi-Fi; next to Wi-Fi channels 1, 6
+  and 11 the Zigbee channels 15, 20 and 25 are usually the quietest. “Measure channels” shows where it is quiet.
+- **Transmit power** and **poll measurements** (power, voltage, energy of devices that do not report by themselves)
+- **Check reception** shows signal strength and link quality per device, plus counters for send errors
+- Switch commands go out in order per device; when tapping quickly the last request wins
+
+> 💡 Zigbee devices reacting late or not at all: first “Measure channels” and move to a quiet channel. In testing
+> exactly that was the cause (Wi-Fi sitting on the Zigbee channel).
+
 ### 🔝 Top bar *(beta)*
 **Settings → Display → Top bar**: “Show only the settings icon” hides page tabs, clock and status icons. You then
 change pages by swiping; dots at the bottom show the current page.
@@ -194,20 +228,23 @@ its 100.x address.
 ### 🛠 Maintenance and diagnostics
 - **Update:** Settings → Info → choose the firmware file (settings are kept)
 - **Reset the web password:** on the display under Settings → Network
-- **Serial console** (115200 baud): `help` lists the commands, e.g. `debug`, `zb`, `zb trace`
+- **Serial console** (115200 baud): `help` lists the commands, e.g. `debug`, `zb`, `zb nb`, `zb scan`, `voice`, `esph`
 - **Screenshot** over USB: `python tools/shot.py COM5 image.png`
 
 ---
 
 ## ⚠ Known limitations
 
-- In testing, reports from Zigbee devices sometimes reached the radio module very late. The display guards against
-  wrong states (for 60 seconds the last command sent wins); the root cause is not yet known.
+- Zigbee on a channel occupied by Wi-Fi: reports arrive late or not at all. Remedy: change the channel
+  (Settings → Zigbee → Radio).
+- Battery devices follow a channel change only when they next wake up; some have to be paired again.
 - Zigbee device settings can only be changed on the display, not from Home Assistant. Button actions arrive there as
   a plain sensor.
 - Alarm panels that need a code cannot be operated.
-- English texts for the new features are still missing.
-- No voice assistant and no speech output from Home Assistant yet.
+- The English firmware is built but not yet reviewed on the device; a few texts may still be German.
+- Voice assistant: speech recognition and the text reply are tested on the device; wake word, spoken reply, media
+  player and voice satellite via ESPHome are not yet. No echo cancellation.
+- The ESPHome interface is unencrypted (no Noise key).
 
 ---
 
@@ -220,6 +257,7 @@ its 100.x address.
 | Arduino-ESP32 / ESP-IDF | [espressif](https://github.com/espressif/arduino-esp32) | Apache-2.0 |
 | microlink, WireGuard for lwIP (Tailscale) | `src/third_party/microlink` | MIT / BSD |
 | minimp3 | [lieff/minimp3](https://github.com/lieff/minimp3) | CC0 |
+| WakeNet (wake words), models in `assets/wakenet` | [espressif/esp-sr](https://github.com/espressif/esp-sr) | Espressif MIT (Espressif chips only) |
 | Inter (font) | [rsms/inter](https://github.com/rsms/inter) | SIL OFL 1.1 |
 | Phosphor Icons (built-in icons) | [phosphor-icons](https://github.com/phosphor-icons/core) | MIT |
 | Material Design Icons (loaded on request only) | [Pictogrammers](https://pictogrammers.com/library/mdi/) | Apache-2.0 |
@@ -227,6 +265,8 @@ its 100.x address.
 The names of Zigbee values follow [Zigbee2MQTT](https://www.zigbee2mqtt.io/) (protocol knowledge only, own code).
 The Zigbee module's device list (`release/zb_drivers.bin`) is generated from
 [zigbee-herdsman-converters](https://github.com/Koenkk/zigbee-herdsman-converters) (MIT).
+The ESPHome interface is an independent implementation based on the protocol description in
+[aioesphomeapi](https://github.com/esphome/aioesphomeapi) (MIT) – without any ESPHome code.
 
 ---
 

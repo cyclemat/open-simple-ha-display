@@ -4,6 +4,7 @@ Gebaut am 2026-11-28 01:45.
 
 - **`open-simple-ha-display.bin`** – komplett, per USB ab Adresse `0x0`. **Löscht alle Einstellungen.**
 - **`ota/open-simple-ha-display.bin`** – nur die Firmware: Update über die Weboberfläche (Einstellungen → Info) oder per USB ab `0x10000`. Einstellungen bleiben.
+- **`open-simple-ha-display-en.bin`**, **`ota/open-simple-ha-display-en.bin`** – dasselbe mit englischer Oberfläche.
 
 Am einfachsten über den Web-Flasher im Ordner `flasher/` (Chrome oder Edge am PC).
 
@@ -15,6 +16,7 @@ Built on 2026-11-28 01:45.
 
 - **`open-simple-ha-display.bin`** – complete image, via USB at address `0x0`. **Erases all settings.**
 - **`ota/open-simple-ha-display.bin`** – firmware only: update through the web UI (Settings → Info) or via USB at `0x10000`. Settings are kept.
+- **`open-simple-ha-display-en.bin`**, **`ota/open-simple-ha-display-en.bin`** – the same with the English user interface (the files without `-en` are German).
 
 ---
 
