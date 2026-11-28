@@ -69,6 +69,17 @@ volatile bool s_task_running = false;
 char s_status[96] = "Nicht eingerichtet";
 std::string s_ha_version;
 
+// Sprachassistent (Assist-Pipeline): Zustand unter der Sperre, gesendet wird nur im HA-Task
+struct Voice {
+  bool want_start = false, want_tts = true, wake = false, active = false, want_end = false, end_sent = false;
+  uint32_t id = 0;
+  int handler = -1;               // stt_binary_handler_id aus "run-start"
+  HaVoiceCb cb;
+  std::vector<uint8_t> audio;     // noch nicht gesendeter Ton (PCM 16 Bit)
+};
+Voice s_voice;
+const size_t VOICE_BUF_MAX = 160 * 1024;   // ~5 s Ton: mehr wird nicht gepuffert
+
 Ent *find(const std::string &id) {
   for (auto &e : s_ents)
     if (e->id == id) return e.get();
@@ -213,6 +224,23 @@ void handle_msg(Session &s, const char *data, size_t len) {
     s.auth_bad = true;
     set_status("%s", tr("Token abgelehnt – in Home Assistant ein neues Token erzeugen"));
     log_w("Home Assistant: Token abgelehnt");
+  } else if (!strcmp(type, "event") && s_voice.active && (uint32_t)(doc["id"] | 0) == s_voice.id) {
+    JsonObjectConst ev = doc["event"].as<JsonObjectConst>();
+    const char *et = ev["type"] | "";
+    JsonObjectConst data = ev["data"].as<JsonObjectConst>();
+    HaVoiceCb cb;
+    {
+      Lock l;
+      if (!strcmp(et, "run-start")) s_voice.handler = data["runner_data"]["stt_binary_handler_id"] | -1;
+      cb = s_voice.cb;
+      if (!strcmp(et, "run-end")) {
+        s_voice.active = false;
+        s_voice.id = 0;
+        s_voice.audio.clear();
+        s_voice.audio.shrink_to_fit();
+      }
+    }
+    if (cb) cb(et, data);
   } else if (!strcmp(type, "event")) {
     if ((uint32_t)(doc["id"] | 0) != s.sub_id) return;
     JsonObjectConst ev = doc["event"].as<JsonObjectConst>();
@@ -223,6 +251,21 @@ void handle_msg(Session &s, const char *data, size_t len) {
       if (Ent *e = find(r | "")) e->have = false;
     s_ver++;
   } else if (!strcmp(type, "result")) {
+    if (!(doc["success"] | true) && s_voice.active && (uint32_t)(doc["id"] | 0) == s_voice.id) {
+      // die Sprach-Anfrage selbst wurde abgelehnt (z. B. kein Assistent eingerichtet)
+      HaVoiceCb cb;
+      {
+        Lock l;
+        cb = s_voice.cb;
+        s_voice.active = false;
+        s_voice.id = 0;
+      }
+      JsonDocument e(&s_ps);
+      e["code"] = (const char *)(doc["error"]["code"] | "");
+      e["message"] = (const char *)(doc["error"]["message"] | "Fehler");
+      if (cb) cb("error", e.as<JsonObjectConst>());
+      return;
+    }
     if (!(doc["success"] | true)) {
       const char *msg = doc["error"]["message"] | "Fehler";
       log_w("Home Assistant meldet: %s", msg);
@@ -264,6 +307,60 @@ void subscribe(Session &s) {
   if (send_with_id(s, m, &id)) s.sub_id = id;
 }
 
+// Sprachassistent: Anfrage starten, gepufferten Ton als Binaer-Rahmen senden ([Kennung][PCM]), Ende melden
+bool voice_pump(Session &s) {
+  bool start = false, tts = true, wake = false, end = false;
+  int handler = -1;
+  std::vector<uint8_t> audio;
+  {
+    Lock l;
+    if (s_voice.want_start && !s_voice.active) {
+      s_voice.want_start = false;
+      start = true;
+      tts = s_voice.want_tts;
+      wake = s_voice.wake;
+    }
+    if (s_voice.active && s_voice.handler >= 0) {
+      handler = s_voice.handler;
+      audio.swap(s_voice.audio);
+      if (s_voice.want_end && !s_voice.end_sent) {
+        s_voice.end_sent = true;
+        end = true;
+      }
+    }
+  }
+  if (start) {
+    uint32_t id = 0;
+    // Aufweckwort in HA: bis zu 5 min auf das Wort warten (danach startet voice.cpp die Anfrage neu)
+    std::string m = std::string("{\"type\":\"assist_pipeline/run\",\"start_stage\":\"") + (wake ? "wake_word" : "stt") +
+                    "\",\"end_stage\":\"" + (tts ? "tts" : "intent") + "\",\"input\":{\"sample_rate\":16000" +
+                    (wake ? ",\"timeout\":300" : "") + "},\"timeout\":" + (wake ? "400" : "60") + "}";
+    if (!send_with_id(s, m, &id)) return false;
+    Lock l;
+    s_voice.id = id;
+    s_voice.active = true;
+    s_voice.handler = -1;
+    s_voice.want_end = s_voice.end_sent = false;
+  }
+  if (handler < 0) return true;
+  const size_t CHUNK = 4096;
+  std::string frame;
+  for (size_t off = 0; off < audio.size(); off += CHUNK) {
+    size_t n = std::min(CHUNK, audio.size() - off);
+    frame.assign(1, (char)handler);
+    frame.append((const char *)audio.data() + off, n);
+    if (esp_transport_ws_send_raw(s.ws, (ws_transport_opcodes_t)(WS_TRANSPORT_OPCODES_BINARY | WS_TRANSPORT_OPCODES_FIN),
+                                  frame.data(), (int)frame.size(), 5000) < 0)
+      return false;
+  }
+  if (end) {
+    char h = (char)handler;   // leerer Rahmen = Ende der Aufnahme
+    if (esp_transport_ws_send_raw(s.ws, (ws_transport_opcodes_t)(WS_TRANSPORT_OPCODES_BINARY | WS_TRANSPORT_OPCODES_FIN), &h, 1, 5000) < 0)
+      return false;
+  }
+  return true;
+}
+
 bool buf_add(Session &s, const char *p, size_t n) {
   if (s.len + n + 1 > s.cap) {
     size_t cap = std::max(s.cap * 2, s.len + n + 1024);
@@ -301,7 +398,7 @@ void run_session(const HaCfg &c, uint32_t cfg_ver, bool &auth_bad) {
     s.last_rx = s.last_ping = millis();
     bool alive = true;
     while (alive && s_cfg_ver == cfg_ver && !s.auth_bad) {
-      int pr = esp_transport_poll_read(s.ws, 100);
+      int pr = esp_transport_poll_read(s.ws, s_voice.active || s_voice.want_start ? 15 : 100);   // beim Sprechen zuegig
       if (pr < 0) break;
       if (pr > 0) {
         int off = 0, plen = 0, zero = 0;
@@ -366,6 +463,7 @@ void run_session(const HaCfg &c, uint32_t cfg_ver, bool &auth_bad) {
           break;
         }
       }
+      if (!voice_pump(s)) break;
       if (millis() - s.last_ping > 30000) {
         s.last_ping = millis();
         if (!send_with_id(s, "{\"type\":\"ping\"}")) break;
@@ -386,10 +484,19 @@ void run_session(const HaCfg &c, uint32_t cfg_ver, bool &auth_bad) {
   esp_transport_destroy(s.base);
   heap_caps_free(rx);
   heap_caps_free(s.buf);
+  HaVoiceCb vcb;
   {
     Lock l;
     s_out.clear();
     for (auto &e : s_ents) e->pending_until = 0;
+    if (s_voice.active || s_voice.want_start) vcb = s_voice.cb;   // laufende Sprach-Anfrage: Abbruch melden
+    s_voice = Voice();
+  }
+  if (vcb) {
+    JsonDocument e(&s_ps);
+    e["code"] = "disconnected";
+    e["message"] = tr("Verbindung zu Home Assistant getrennt");
+    vcb("error", e.as<JsonObjectConst>());
   }
   s_ver++;
 }
@@ -714,6 +821,44 @@ bool ha_call(const char *domain, const char *service, const std::string &entity_
   if (e) e->pending_until = millis() + 3000;
   s_ver++;
   return true;
+}
+
+// ---------------------------------------------------------------- Sprachassistent
+bool ha_voice_start(bool want_tts, bool wake_in_ha, HaVoiceCb cb) {
+  if (!s_connected || !s_mx) return false;
+  Lock l;
+  if (s_voice.active || s_voice.want_start) return false;
+  s_voice = Voice();
+  s_voice.want_start = true;
+  s_voice.want_tts = want_tts;
+  s_voice.wake = wake_in_ha;
+  s_voice.cb = cb;
+  return true;
+}
+void ha_voice_audio(const int16_t *pcm, size_t samples) {
+  if (!s_mx) return;
+  Lock l;
+  if (!(s_voice.active || s_voice.want_start) || s_voice.want_end) return;
+  if (s_voice.audio.size() + samples * 2 > VOICE_BUF_MAX) return;   // HA nimmt nicht ab: nicht endlos puffern
+  const uint8_t *p = (const uint8_t *)pcm;
+  s_voice.audio.insert(s_voice.audio.end(), p, p + samples * 2);
+}
+void ha_voice_end() {
+  if (!s_mx) return;
+  Lock l;
+  s_voice.want_end = true;
+}
+void ha_voice_cancel() {
+  if (!s_mx) return;
+  Lock l;
+  s_voice.cb = nullptr;
+  s_voice.want_start = false;
+  s_voice.want_end = true;
+}
+bool ha_voice_active() {
+  if (!s_mx) return false;
+  Lock l;
+  return s_voice.active || s_voice.want_start;
 }
 
 // ---------------------------------------------------------------- Lampen/Schalter als ControlView

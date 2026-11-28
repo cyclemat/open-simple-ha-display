@@ -24,3 +24,7 @@ release/lokal/
 # Private Arbeitsnotizen
 /CLAUDE.md
 /docs/claude-notizen.md
+
+# Hilfsdateien der Schnellprüfung
+compile_commands.json
+/*.d

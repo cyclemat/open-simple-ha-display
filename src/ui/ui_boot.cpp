@@ -12,7 +12,6 @@
 #include "../settings.h"
 #include <Arduino.h>
 
-#if HA_DISPLAY
 
 namespace {
 
@@ -289,9 +288,3 @@ void ui_boot_tick() {
   }
 }
 
-#else
-bool ui_boot_active() { return false; }
-void ui_boot_show() {}
-void ui_boot_step(int) {}
-void ui_boot_tick() {}
-#endif

@@ -28,15 +28,47 @@
 - Web-Flasher (`flasher/`, lokal über `flasher.bat`): Firmware per USB aus dem Browser aufspielen – als Update
   (Einstellungen bleiben) oder komplett. Fertige Dateien in `release/`. *(Beta – Seite geprüft, Flashen darüber
   noch nicht getestet)*
+- Zigbee-Modul (ESP32-H2) im Web-Flasher: eigene Karte mit „Nur Firmware“ (Zigbee-Netz bleibt) und „Komplett“,
+  fertige Dateien `release/zigbee-modul-h2.bin`, `release/ota/zigbee-modul-h2.bin` und die Geräteliste
+  `release/zb_drivers.bin`. *(Beta – gebaut, noch nicht auf ein Modul aufgespielt)*
+- Zigbee-Modul, alles *(Beta – gebaut, noch nicht am Modul getestet)*:
+  - Funk-Diagnose `zb nb`: Nachbartabelle mit Verbindungsgüte (LQI) und Empfangsstärke (RSSI), je Gerät „zuletzt
+    gehört“, dazu Zähler für Sendefehler, Netzfehler und „nicht erreichbar“.
+  - Kanal wechseln ohne neu anzulernen (`zb channel 20`), Sendeleistung einstellen (`zb txpower 20`), Modul neu
+    starten (`zb reboot`), Einrichten eines Geräts wiederholen (`zb setup`).
+  - Messwerte (Leistung, Spannung, Zähler) werden abgefragt, wenn ein Gerät sie nicht von selbst meldet
+    (`zb poll 60`, 0 = aus); Geräte am Netz, von denen 5 min nichts kam, werden angesprochen und als
+    „antwortet nicht“ gemeldet.
+  - Ältere Geräte (Aqara/Xiaomi, manche Tuya) werden nach dem Anlernen nicht mehr aus dem Netz geworfen.
+
+- Einstellungen am Display an den Editor angeglichen *(Beta – gebaut wird noch, am Gerät nicht getestet)*:
+  neue Seiten **Home Assistant** (Verbinden, Adresse, Zugangs-Token, Stand; Sprachassistent mit Weg, Aufweckwort,
+  Wort, Mikrofon-Verstärkung, Strenge, Vorlesen, „Jetzt zuhören“; ESPHome-Schnittstelle) und **Ton** (Ein/Aus,
+  Lautstärken, Hinweistöne); unter Anzeige der Schalter für die schmale Kopfleiste.
+- Zigbee-Modul: Befehl `zb scan` (Funkpegel aller Kanäle), Anlern-Schritte stehen im Protokoll.
+- Zigbee-Funk einstellbar – am Display (Einstellungen → Zigbee → Funk) und im Editor (Reiter Zigbee):
+  **Kanal** 11–26 (Geräte ziehen mit, mit Rückfrage), **Sendeleistung**, **Messwerte abfragen** (Aus bis alle 10 min),
+  dazu „Kanäle messen“, „Empfang prüfen“, „Geräte neu einrichten“, „Modul neu starten“, Fehlerzähler und im Editor
+  die Meldungen des Moduls. Der gewählte Kanal gilt auch, wenn das Netz neu gebildet wird.
+  *(Beta – Display aufgespielt, Seiten noch nicht angesehen; Kanalwechsel nicht getestet)*
 
 ### Behoben
+- Zigbee-Kanalwechsel: Das Modul forderte die Geräte zum Wechsel auf, blieb aber selbst auf dem alten Kanal. Jetzt
+  wechselt es mit und behält den Kanal auch nach einem Neustart. (Am Modul getestet: 17 → 22, Neustart, weiter 22.)
+- Einstellungen am Display: letzte Camper-Texte entfernt (Zigbee2MQTT-Hinweise, Verweis auf das falsche Projekt).
 - Blättern durch Wischen nach links/rechts funktionierte auf dem großen Panel nicht (die Geste kam nicht beim
   Kachelbereich an). *(Beta – Korrektur aufgespielt, am Gerät noch zu bestätigen)*
 
 ### Verbessert
 - Zustandsmeldungen an Home Assistant gehen über den schnellen Sendeweg.
-- Nach einem Schaltbefehl gilt 60 s lang der gesendete Zustand; verspätete, widersprechende Rückmeldungen eines
+- Nach einem Schaltbefehl gilt 10 s lang der gesendete Zustand; verspätete, widersprechende Rückmeldungen eines
   Zigbee-Geräts werden verworfen und der echte Zustand nachgefragt.
+- Zigbee-Modul: Schaltbefehle gehen je Gerät geordnet hinaus – einer zur Zeit, bei schnellem Tippen zählt nur der
+  letzte Wunsch, bei Fehler bis zu zwei Wiederholungen. *(Beta – gebaut, noch nicht auf dem Modul)*
+- Serielle Diagnose nimmt lange Befehle an (160 statt 32 Zeichen).
+- Zigbee-Modul: Nach dem Anlernen gehen Binden, Melden und Abfragen nacheinander statt alle auf einmal hinaus;
+  abgelehntes Binden/Melden steht im Protokoll. Die Geräteliste wird nur noch bei Änderungen und zeitversetzt
+  gespeichert (das Speichern unterbricht den Funk kurz). *(Beta)*
 
 ### Bekannt / offen
 - Funkstrecke Zigbee-Modul ↔ Steckdose: Rückmeldungen kamen im Test teils stark verspätet oder gar nicht

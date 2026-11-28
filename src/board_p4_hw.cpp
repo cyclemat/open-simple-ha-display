@@ -5,7 +5,6 @@
 #include "board.h"
 #include "board_p4.h"
 
-#if BOARD_P4
 #include <Arduino.h>
 #include <WiFi.h>
 #include <Wire.h>
@@ -436,4 +435,3 @@ bool board_init() {
   log_i("Display bereit");
   return true;
 }
-#endif

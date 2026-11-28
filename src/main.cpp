@@ -6,7 +6,6 @@
 #include <lvgl.h>
 
 #include "app.h"
-#include "rules.h"
 #include "app_config.h"
 #include "esp_heap_caps.h"
 #include "esp_task_wdt.h"
@@ -18,30 +17,13 @@
 #include "ui/ui.h"
 #include "web_server.h"
 #include "z2m.h"
-#include "mqtt_broker.h"
-#include "truma.h"
-#include "victron.h"
-#include "cerbo.h"
-#include "gx_find.h"
-#include "bms.h"
-#include "panelsat.h"
-#include "mqtt_disco.h"
-#include "ha_link.h"
 #include "ha.h"
 #include "ha_mqtt.h"
-#include "mopeka.h"
-#include "truma_cpplus.h"
-#include "truma_inetx.h"
-#include "hymer.h"
-#include "hobby.h"
-#include "votronic.h"
-#include "level.h"
+#include "voice.h"
+#include "esph.h"
 #include "audio.h"
-#include "shelly_ble.h"
-#include "alde.h"
 #include "sdcard.h"
 #include "user_icons.h"
-#include "splash.h"
 #include "debug_cmd.h"
 #include "zb_direct.h"
 #include "dbglog.h"
@@ -55,13 +37,7 @@ static void apply_settings_event(Settings *st) {
   bool restart = old.net_mode != st->net_mode || old.ap_ssid != st->ap_ssid || old.ap_pass != st->ap_pass ||
                  old.ap_channel != st->ap_channel || old.hostname != st->hostname;
   mqtt_changed |= old.mqtt_auto != st->mqtt_auto || old.mqtt_on != st->mqtt_on;
-  // Eingebauter Broker an/aus bzw. andere Anmeldung: Panel verbindet sich neu (mit sich selbst bzw. dem alten Broker)
-  mqtt_changed |= old.broker_on != st->broker_on || old.broker_user != st->broker_user || old.broker_pass != st->broker_pass;
-  bool inetx_off = (old.ble_protos & BLE_P_INETX) && !(st->ble_protos & BLE_P_INETX);
-  bool hymer_off = (old.ble_protos & BLE_P_HYMER) && !(st->ble_protos & BLE_P_HYMER);
   settings_apply(*st);
-  if (inetx_off) inetx_disconnect();
-  if (hymer_off) hymer_disconnect();
   if (restart) {
     // Betriebsart/Panel-WLAN wirken erst nach Neustart; Antwort an den Browser ist bereits raus
     delay(800);
@@ -69,7 +45,6 @@ static void apply_settings_event(Settings *st) {
   }
   board_set_backlight(st->brightness);
   if (tz_changed) configTzTime(st->tz.c_str(), "pool.ntp.org", "time.google.com");
-  broker_apply();
   if (mqtt_changed) z2m_restart();
   ui_settings_changed();
 }
@@ -110,22 +85,10 @@ static void handle_events() {
 // Debug-Log: Zusatz fuer die Zustandszeile alle 60 s (laeuft im Task "dbglog")
 static std::string dbg_status() {
   std::string s = std::string("MQTT ") + (z2m_connected() ? "verbunden" : "getrennt") + " (" + std::to_string(z2m_count()) + ")";
-#if HA_DISPLAY
   {
     HaInfo hi = ha_info();
     if (hi.on) s += " · HA " + hi.status + " (" + std::to_string(hi.entities) + ")";
   }
-#endif
-  if (cerbo_configured()) s += " · Cerbo " + cerbo_status();
-#if WITH_HOBBY
-  if (hobby_active()) s += " · Hobby " + hobby_status() + " / " + hobby_uart_status();
-#endif
-#if WITH_VOTRONIC
-  if (votronic_active()) s += " · Votronic " + votronic_status() + " / " + votronic_uart_status();
-#endif
-#if WITH_HYMER && !SOC_VICTRON_EDITION
-  if (hymer_enabled() && ble_proto_on(BLE_P_HYMER)) s += " · Hymer " + hymer_status();   // nur wenn eingeschaltet
-#endif
 #if WITH_ZB_DIRECT
   if (zbd_enabled()) s += std::string(" · Zigbee-Modul ") + (zbd_present() ? "da" : "fehlt");
 #endif
@@ -202,17 +165,9 @@ void setup() {
     log_e("Display-Initialisierung fehlgeschlagen");
   }
   debug_mark("display");
-  // Startbild (splash.jpg im Projektordner): gleich zeigen, waehrend der Rest startet; verschwindet nach 6 s
-#if HA_DISPLAY
-  ui_boot_show();      // Startbildschirm mit echtem Fortschritt (ui/ui_boot.cpp) statt des Startbilds
+  ui_boot_show();      // Startbildschirm mit echtem Fortschritt (ui/ui_boot.cpp)
   ui_boot_step(2);
   board_set_backlight(g_settings.brightness);
-#else
-  if (splash_show()) {
-    lv_timer_handler();
-    board_set_backlight(g_settings.brightness);
-  }
-#endif
   debug_mark("startbild");
   log_i("Akkuspannung: %.2f V", board_battery_voltage());
   sd_begin();          // braucht den IO-Expander (CS) aus board_init
@@ -229,37 +184,14 @@ void setup() {
   net_begin();         // WLAN/Netzwerk-Stack zuerst – MQTT setzt darauf auf
   debug_mark("wlan");
   ui_boot_step(10);
-  panelsat_begin();    // Satelliten (MQTT/UDP/Bluetooth) – vor z2m und Bluetooth-Scan, die hineinliefern
-  debug_mark(SOC_VICTRON_EDITION ? "module" : "satelliten");
-  mqd_begin();
-#if HA_DISPLAY
   ha_mqtt_begin();      // Kennung/Themen fuer MQTT nach Home Assistant – vor dem MQTT-Client
   ha_begin();           // Home Assistant (WebSocket-API mit Token), ab Werk aus
-#endif
-  ha_link_begin();      // Home Assistant (WebSocket /api/ha), ab Werk aus         // MQTT-Discovery (ESPHome …): Einstellungen vor dem ersten Verbinden
   z2m_begin();         // vor der Oberflaeche, damit das Geraetemodell existiert
   debug_mark("mqtt");
-  cerbo_begin();       // Victron Cerbo GX per MQTT – nur mit WITH_CERBO, sonst leer
-  debug_mark("cerbo");
-  victron_begin();     // Victron-Geraete (Instant Readout) – vor truma_begin, das den BLE-Scan betreibt
-  debug_mark("victron");
-  mopeka_begin();      // Mopeka-Tanksensoren – ebenfalls vor truma_begin
-  inetx_begin();       // Truma iNet X (Bluetooth) – nur mit WITH_TRUMA_INETX, sonst leer
-  debug_mark("inetx");
-  hymer_begin();       // Hymer Connect (Bluetooth zur SCU) – nur mit WITH_HYMER, sonst leer
-  debug_mark("hymer");
-  cpplus_begin();      // Truma CP Plus (LIN-Bus) – nur mit WITH_TRUMA_CPPLUS, sonst leer
-  alde_begin();        // Alde Compact 3020/3030 (LIN-Bus) – nur mit WITH_ALDE, sonst leer
-  hobby_begin();
-  votronic_begin();    // Votronic (S-BC per Bluetooth / Display-Link per Kabel) – ab Werk aus
-  level_begin();       // Wasserwaage (Satellit mit MPU-6050 oder Ruuvi Tag) – ab Werk aus
   audio_begin();       // Ton/Musik (nur P4, Verstaerker bleibt aus, bis etwas spielt) – ab Werk aus
-  shb_begin();         // Shelly per Bluetooth (Gen2+, ab Werk aus)       // Hobby (HobbyConnect-Box / CI-BUS) – ab Werk aus, nur Einstellungen laden
-  bms_begin();         // Akkus mit BMS (nur gespeicherte Geraete laden; verbunden wird im Bluetooth-Task)
-  truma_begin();       // Gasflaschen per Bluetooth (startet BLE erst, wenn ein Sensor eingerichtet ist)
   ts_begin();          // Tailscale (nur P4, ab Werk aus): eigener Task, startet mit WLAN
   zbd_begin();         // Zigbee-Funkmodul (ESP32-H2) per UART – nur mit WITH_ZB_DIRECT, sonst leer
-  debug_mark("bluetooth");
+  debug_mark("module");
   ui_boot_step(13);
   ui_init();
   debug_mark("oberflaeche");
@@ -268,7 +200,8 @@ void setup() {
   board_set_backlight(g_settings.brightness);
   web_begin();
   debug_mark("webserver");
-  rules_begin();       // Regel-Engine (nur mit WITH_RULES): Regeln aus /rules.json
+  voice_begin();       // Sprachassistent (Mikrofon, Aufweckwort) – ab Werk aus
+  esph_begin();        // ESPHome-Schnittstelle (Media Player, Sprach-Satellit) – ab Werk aus
 }
 
 void loop() {
@@ -283,16 +216,5 @@ void loop() {
   web_loop();         // Webinterface "bei Bedarf": nach 15 min ohne Zugriff beenden
   sockets_watch();    // nur mit Debug-Log: volle Sockets protokollieren
   ui_loop();
-  rules_loop();
-  static uint32_t gx_ms = 0;
-  if (millis() - gx_ms >= 1000) {   // GX laenger weg (neue IP?) -> automatisch neu suchen
-    gx_ms = millis();
-    gx_find_watch();
-    static bool brk = false;   // eingebauter Broker: einmal nach dem Start einschalten (wenn gewuenscht)
-    if (!brk && millis() > 3000) {
-      brk = true;
-      broker_apply();
-    }
-  }
   delay(wait > 10 ? 10 : (wait < 2 ? 2 : wait));
 }

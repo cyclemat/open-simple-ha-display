@@ -28,19 +28,10 @@
 //   UI_LEDRING    Anzahl LEDs im Ring (WS2812, board_ring_show): Drehen anzeigen, Warnung, mit dem Display dimmen
 //   UI_WEB_SETUP  kein Einstellungsmenue am Display, eingerichtet wird nur im Browser: ohne Heimnetz gleich das
 //                 Panel-WLAN (4.3.2.1, Captive Portal, Kanal 6), nach 3 min ohne Heimnetz wieder zuschalten
-#if BOARD_CROWPANEL146   // ELECROW CrowPanel 1.46" Rotary (DHR55146D): rund 360x360, Drehknopf
-#define LCD_H_RES 360
-#define LCD_V_RES 360
-#define UI_ROUND 1
-#define UI_KNOB 1
-#define UI_WEB_SETUP 1
-#define UI_LEDRING 8
-#else                    // Waveshare ESP32-S3-Touch-LCD-7B, CrowPanel Advanced 7" (P4)
 #define LCD_H_RES 1024
 #define LCD_V_RES 600
 // HA Display: eigenes WLAN nur zum Einrichten (ohne Haus-WLAN bzw. nach 3 min ohne Verbindung), sonst nur Haus-WLAN
 #define UI_WEB_SETUP 1
-#endif
 #ifndef UI_ROUND
 #define UI_ROUND 0
 #endif
@@ -78,29 +69,15 @@
 // 16 -> auch die vielen kleinen Texte/Listen (Cerbo-, Zigbee-Werte, std::string) ins PSRAM; internes RAM bleibt fuer
 // WLAN, Bluetooth und DMA (die fordern es ausdruecklich an). Waveshare hatte sonst ~8 KB intern frei (2026-11-17).
 #include "sdkconfig.h"
-#if BOARD_P4
 #define APP_EXTMEM_MIN CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL
-#else
-#define APP_EXTMEM_MIN 16
-#endif
 // Verschluesselung (mbedTLS) ins PSRAM: Das Framework erlaubt ihr nur internes RAM (CONFIG_MBEDTLS_INTERNAL_MEM_ALLOC),
 // jede TLS-Verbindung (Tailscale, HTTPS, Hymer-Konto) braucht dort einige 10 KB – mit Tailscale blieben am P4 nur
 // ~15 KB intern frei, Bluetooth und Funkchip fielen aus (2026-11-24). P4 (32 MB) und rundes Panel (8 MB, wenig internes
 // RAM, ebenfalls Tailscale) -> ab dem Start ins PSRAM.
-#if BOARD_P4 || BOARD_CROWPANEL146
 #define APP_MBEDTLS_PSRAM 1
-#else
-#define APP_MBEDTLS_PSRAM 0
-#endif
 // LVGL-Zeichenpuffer in Zeilen (liegt bevorzugt im internen RAM)
 #ifndef LVGL_BUF_LINES
-#if BOARD_P4 || BOARD_CROWPANEL146
 #define LVGL_BUF_LINES 20   // genug internes RAM
-#else
-// Waveshare (ESP32-S3): 10 Zeilen = 20 KB intern. Mit WLAN, Zigbee, Cerbo und Bluetooth waren bei 20 Zeilen nur noch
-// ~8 KB intern und kein DMA-Block frei (2026-11-17) – WLAN-Empfang und Bildtransfer brauchen diesen Speicher.
-#define LVGL_BUF_LINES 10
-#endif
 #endif
 
 #define PIN_LCD_HSYNC 46
@@ -156,19 +133,10 @@
 
 // ---------- Netzwerk ----------
 #define DEFAULT_HOSTNAME "open-simple-ha"
-#if SOC_VICTRON_EDITION
-#define DEFAULT_MQTT_BASE "soc"
-#define TXT_DEV_MISSING "nicht verfügbar"
-#define TXT_DEV_GONE "Dieses Gerät ist gerade nicht verfügbar."
-#define TXT_SAT_OFFLINE "offline"
-#define TXT_SAT_SILENT "meldet sich nicht"
-#define TXT_HEAT "–"
-#else
 #define DEFAULT_MQTT_BASE (HA_DISPLAY ? "hadisplay" : "zigbee2mqtt")
 #define TXT_DEV_MISSING (HA_DISPLAY ? "nicht verfügbar" : "nicht in Zigbee2MQTT")
 #define TXT_DEV_GONE (HA_DISPLAY ? "Dieses Gerät ist gerade nicht verfügbar." : "Dieses Gerät ist in Zigbee2MQTT nicht (mehr) vorhanden.")
 #define TXT_SAT_OFFLINE "Satellit offline"
 #define TXT_SAT_SILENT "Satellit meldet sich nicht"
 #define TXT_HEAT "Heizung"
-#endif
 #define DEFAULT_TZ "CET-1CEST,M3.5.0,M10.5.0/3"

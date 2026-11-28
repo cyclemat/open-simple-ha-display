@@ -112,6 +112,9 @@ Flash the ready-made firmware over USB straight from the browser – on a PC wit
 “Firmware only (update)” keeps all settings; “Complete” sets the device up from scratch and **erases all
 settings**. The files are in the [`release/`](release/) folder.
 
+The **Zigbee module** (ESP32-H2) has its own card in the flasher *(beta)*: flash it through the module's own
+USB-C port, module first, then the display. An update keeps the Zigbee network and the paired devices.
+
 ### 🛠 Build it yourself
 
 1. Flash the firmware (USB-C on the display):
@@ -222,6 +225,8 @@ its 100.x address.
 | Material Design Icons (loaded on request only) | [Pictogrammers](https://pictogrammers.com/library/mdi/) | Apache-2.0 |
 
 The names of Zigbee values follow [Zigbee2MQTT](https://www.zigbee2mqtt.io/) (protocol knowledge only, own code).
+The Zigbee module's device list (`release/zb_drivers.bin`) is generated from
+[zigbee-herdsman-converters](https://github.com/Koenkk/zigbee-herdsman-converters) (MIT).
 
 ---
 

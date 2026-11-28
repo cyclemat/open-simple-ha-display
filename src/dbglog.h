@@ -41,9 +41,6 @@ bool dbglog_valid_name(const std::string &name);  // nur log-NNNNN.txt (Schutz v
 bool dbglog_delete(const std::string &name);      // "*" = alle ausser der aktuellen
 uint32_t dbglog_lost();                           // verlorene Zeichen (Zwischenpuffer voll)
 size_t dbglog_ring_size();                        // Groesse des Ringpuffers in Byte
-#if DBGLOG_CYD_SD
-const char *dbglog_cyd_sd();                      // CYD: microSD am VSPI (18/19/23, CS 5) einbinden -> "/sd/logs"
-#endif
 #else
 inline void dbglog_begin(size_t, const char *(*)() = nullptr) {}
 inline bool dbglog_on() { return false; }

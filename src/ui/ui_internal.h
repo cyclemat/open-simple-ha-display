@@ -5,13 +5,9 @@
 #include <lvgl.h>
 #include <vector>
 #include "../z2m.h"
-#include "../truma.h"
-#include "../victron.h"
-#include "../mopeka.h"
-#include "../truma_heat.h"
 struct Layout;
 
-enum SettingsSection { SEC_WIFI = 0, SEC_MQTT, SEC_DISPLAY, SEC_DEVICES, SEC_GAS, SEC_VICTRON, SEC_VOTRONIC, SEC_BMS, SEC_PSTATION, SEC_SENSOR, SEC_HYMER, SEC_SHELLY_BT, SEC_ZIGBEE, SEC_RULES, SEC_BACKUP, SEC_INFO, SEC_COUNT };
+enum SettingsSection { SEC_WIFI = 0, SEC_HA, SEC_MQTT, SEC_DISPLAY, SEC_AUDIO, SEC_ZIGBEE, SEC_BACKUP, SEC_INFO, SEC_COUNT };
 
 // ui_main.cpp
 void ui_main_rebuild();
@@ -32,77 +28,9 @@ void ui_settings_close();
 bool ui_settings_is_open();
 void ui_settings_tick();                 // 1x pro Sekunde
 void ui_settings_refresh();
-void ui_settings_tick_gas();             // neue Werte/Scanergebnisse der Truma-Gasflaschen
-void ui_settings_tick_mopeka();          // neue Werte/Suchergebnisse der Mopeka-Sensoren
-void ui_settings_tick_hymer();
-void ui_settings_tick_votronic();         // Votronic: Status, Werte
-void ui_settings_tick_hobby();            // Hobby: Status, Werte (Seite "Fahrzeug")           // Hymer Connect: Status, Kopplung, Werte
-void ui_settings_tick_heat();            // Truma-Heizung: Zustand und Kopplung
-void ui_settings_tick_victron();
-void ui_settings_tick_sat();              // Satelliten: neue Werte/Geraete         // neue Werte/Suchergebnisse der Victron-Geraete
 
-// ui_gas.cpp (Gasflaschen und Tanks: Truma LevelControl und Mopeka)
-// Gemeinsame Sicht auf beide Sensorarten fuer Kachel, Detailansicht und Einstellungen
-struct GasView {
-  std::string key, mac, name;
-  std::string source;          // "Truma LevelControl", "Mopeka Pro Check", ...
-  bool mopeka = false;
-  bool water = false;          // Wasser-/Tanksensor statt Gasflasche
-  bool has = false, busy = false;
-  int percent = 0;
-  std::string amount;          // "6,8 kg", "40 l" oder leer
-  int battery = 0, temperature = 0, quality = 0;
-  int level_mm = -1;           // nur Mopeka
-  int32_t age_s = -1;
-  std::string status;
-  std::string sat;             // kommt von einem Satelliten: dessen Name und Weg, sonst leer
-};
-bool ui_gas_is_key(const std::string &key);
-bool ui_gas_get(const std::string &key, GasView &out);
-std::vector<GasView> ui_gas_list();
-void ui_gas_open(const std::string &key);
-void ui_gas_update();
-void ui_gas_close();
-bool ui_gas_is_open();
-lv_color_t ui_gas_color(int pct);
-std::string ui_kg_text(float kg);
 std::string ui_age_text(int32_t age_s);
-std::string ui_gas_label(const Layout &lay, const GasView &g);
-std::vector<ControlView> ui_arrange_items();   // Zigbee-Geraete + Gasflaschen fuer "automatisch anordnen"
-
-// ui_heat.cpp (Truma-Heizung: CP Plus per LIN, iNet X per Bluetooth)
-bool ui_heat_get(const std::string &key, TrumaHeatInfo &out);
-std::vector<TrumaHeatInfo> ui_heat_list();      // nur die in der Firmware eingeschalteten Bedienteile
-uint32_t ui_heat_version();
-std::string ui_temp_text(float c);              // "21,5 °C", NAN -> "–"
-const char *ui_water_text(TrumaWater w);
-std::string ui_heat_label(const Layout &lay, const TrumaHeatInfo &h);
-std::string ui_heat_sub(const TrumaHeatInfo &h, bool small);
-void ui_heat_open(const std::string &key);
-void ui_heat_update();
-void ui_heat_close();
-bool ui_heat_is_open();
-
-// ui_victron.cpp (Victron Instant Readout)
-struct VicTileText {
-  std::string value, sub;   // grosser Wert oben rechts, Zeile unter dem Namen
-  lv_color_t accent;        // Icon-/Pegelfarbe
-  int fill = -1;            // Pegel 0..100 (Batteriemonitor), -1 = keiner
-  bool stale = false;       // lange kein Paket empfangen
-};
-void ui_vic_open(const std::string &key);
-void ui_campamp_open();   // Musikfenster CampAmp (nur mit WITH_AUDIO)
-bool ui_vic_set_mode(const std::string &key, int mode);       // GX oder Bluetooth (Orion)
-bool ui_vic_set_limit(const std::string &key, float amps);
-bool ui_vic_get(const std::string &key, VictronInfo &out);   // Panel-Bluetooth, Cerbo GX oder Satellit
-void ui_vic_update();
-void ui_vic_close();
-bool ui_vic_is_open();
-const char *ui_vic_icon(VicKind k);
-std::string ui_vic_label(const Layout &lay, const VictronInfo &v);
-VicTileText ui_vic_tile_text(const VictronInfo &v, bool small, bool big);
-std::string ui_vic_summary(const VictronInfo &v);   // eine Zeile fuer Listen
-std::vector<std::pair<std::string, std::string>> ui_vic_rows(const VictronInfo &v);   // Zeilen des Detailfensters
+std::vector<ControlView> ui_arrange_items();   // Zigbee-Geraete fuer "automatisch anordnen"
 std::string ui_num(float v, int decimals, const char *unit);   // "12,84 V", NAN -> "–"
 
 // ui_main.cpp: fertige Kachel-Daten (Zusatzdisplays bekommen sie vom Hauptpanel, ui_remote.cpp)
@@ -143,8 +71,8 @@ bool ui_ha_is_open();
 void ui_ha_cam_tiles_reset();              // bevor die Kacheln neu aufgebaut werden
 void ui_ha_cam_tile(lv_obj_t *tile, const std::string &key, int w, int h);   // Vorschaubild in eine Kachel haengen
 
-// ui_remote.cpp (Zusatzdisplays)
-void ui_remote_tick();
+// ui_voice.cpp (Sprachassistent: Einblendung)
+void ui_voice_tick();
 
 // ui_saver.cpp
 void ui_saver_start();

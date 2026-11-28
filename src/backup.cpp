@@ -15,8 +15,9 @@
 #include "nvs.h"
 
 static const char *BK_DIR = SD_DIR "/backup";
-// Alles, was das Panel per Preferences ablegt (settings.cpp, truma.cpp, victron.cpp, mopeka.cpp, shelly.cpp, cerbo.cpp)
-static const char *NVS_SPACES[] = {"panel", "truma", "victron", "mopeka", "shelly", "cerbo"};
+// Was das Display per Preferences ablegt: Einstellungen (settings.cpp), Sprachassistent, ESPHome-Schnittstelle, Ton.
+// Das Zugangs-Token von Home Assistant (Bereich "ha") kommt bewusst NICHT auf die SD-Karte.
+static const char *NVS_SPACES[] = {"panel", "voice", "esph", "audio"};
 // Dateien im Flash, die zur Sicherung gehoeren
 static const char *LFS_FILES[] = {"layout.json", "saver_logo.bin", "saver_logo.png"};
 

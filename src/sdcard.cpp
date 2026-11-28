@@ -12,10 +12,8 @@
 #include "esp_heap_caps.h"
 #include "esp_vfs_fat.h"
 #include "sdmmc_cmd.h"
-#if BOARD_P4
 #include "driver/sdmmc_host.h"
 #include "board_p4.h"
-#endif
 
 static sdmmc_card_t *s_card = nullptr;
 static bool s_ok = false;
@@ -23,7 +21,6 @@ static const char *s_status = "nicht geprüft";
 
 static bool sd_mounted();
 
-#if BOARD_P4
 // ESP32-P4: Karte direkt am SDMMC (Slot 0, 1 Bit – D1..D3 sind auf dem Board anders belegt). Versorgung ueber LDO4,
 // den board_init() schon eingeschaltet hat.
 bool sd_begin() {
@@ -53,53 +50,6 @@ bool sd_begin() {
   }
   return sd_mounted();
 }
-#elif BOARD_CROWPANEL146   // keine SD-Karte
-bool sd_begin() {
-  s_status = "keine SD-Karte am Gerät";
-  return false;
-}
-#else
-bool sd_begin() {
-  spi_bus_config_t bus = {};
-  bus.mosi_io_num = PIN_SD_MOSI;
-  bus.miso_io_num = PIN_SD_MISO;
-  bus.sclk_io_num = PIN_SD_SCK;
-  bus.quadwp_io_num = -1;
-  bus.quadhd_io_num = -1;
-  bus.max_transfer_sz = 16 * 1024;
-  if (spi_bus_initialize(SD_SPI_HOST, &bus, SPI_DMA_CH_AUTO) != ESP_OK) {
-    s_status = "SPI-Bus nicht verfügbar";
-    log_e("SD: %s", s_status);
-    return false;
-  }
-
-  sdmmc_host_t host = SDSPI_HOST_DEFAULT();
-  host.slot = SD_SPI_HOST;
-  host.max_freq_khz = SD_FREQ_KHZ;
-  sdspi_device_config_t dev = SDSPI_DEVICE_CONFIG_DEFAULT();
-  dev.host_id = SD_SPI_HOST;
-  dev.gpio_cs = SDSPI_SLOT_NO_CS;   // CS liegt am IO-Expander und bleibt dauerhaft aktiv
-  esp_vfs_fat_mount_config_t mc = {};
-  mc.format_if_mount_failed = false;   // fremde Karten nie ungefragt formatieren
-  mc.max_files = 6;
-  mc.allocation_unit_size = 16 * 1024;
-
-  board_sd_select(true);
-  esp_err_t e = ESP_FAIL;
-  for (int i = 0; i < 2 && e != ESP_OK; i++) {
-    if (i) delay(50);
-    e = esp_vfs_fat_sdspi_mount(SD_MOUNT, &host, &dev, &mc, &s_card);
-  }
-  if (e != ESP_OK) {
-    s_status = e == ESP_FAIL ? "Karte nicht lesbar (FAT32 oder exFAT nötig)" : "keine Karte eingesteckt";
-    log_w("SD: %s (%s)", s_status, esp_err_to_name(e));
-    board_sd_select(false);
-    spi_bus_free(SD_SPI_HOST);
-    return false;
-  }
-  return sd_mounted();
-}
-#endif
 
 static bool sd_mounted() {
   s_ok = true;

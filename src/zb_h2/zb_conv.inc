@@ -463,13 +463,7 @@ std::string set_one(Dev *d, const std::string &prop, JsonVariantConst val) {
   }
   if (base == "state") {
     std::string s = val.is<const char *>() ? val.as<const char *>() : (val.as<bool>() ? "ON" : "OFF");
-    esp_zb_zcl_on_off_cmd_t o = {};
-    o.zcl_basic_cmd.dst_addr_u.addr_short = d->nwk;
-    o.zcl_basic_cmd.dst_endpoint = ep_for(d, 0x0006, prop);
-    o.zcl_basic_cmd.src_endpoint = COORD_EP;
-    o.address_mode = ESP_ZB_APS_ADDR_MODE_16_ENDP_PRESENT;
-    o.on_off_cmd_id = (s == "ON" || s == "on") ? 0x01 : (s == "TOGGLE" || s == "toggle") ? 0x02 : 0x00;
-    esp_zb_zcl_on_off_cmd_req(&o);
+    switch_req(d->nwk, ep_for(d, 0x0006, prop), (s == "ON" || s == "on") ? 0x01 : (s == "TOGGLE" || s == "toggle") ? 0x02 : 0x00);
     return "";
   }
   if (base == "brightness") {

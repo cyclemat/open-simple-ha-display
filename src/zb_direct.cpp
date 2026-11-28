@@ -17,7 +17,6 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "i18n/i18n.h"   // tr(), UI_DECIMAL_COMMA
-#include "rules.h"
 #include "zb_link.h"
 #include "app_config.h"
 #include "ha_mqtt.h"
@@ -41,7 +40,7 @@ struct CmdGuard {
   uint32_t asked_ms = 0;   // wann zuletzt nachgefragt (0 = noch nicht)
   bool doubt = false;      // es gab eine widersprechende Meldung
 };
-const uint32_t GUARD_MS = 60000;
+const uint32_t GUARD_MS = 10000;   // war 60 s; das Modul sendet Schaltbefehle jetzt geordnet (zb_h2: switch_req)
 
 struct ZDev {
   std::vector<CmdGuard> guards;
@@ -66,6 +65,9 @@ std::string s_fw, s_coord;
 bool s_ready = false;
 uint16_t s_pan = 0;
 uint8_t s_ch = 0;
+bool s_radio = false;   // Modul meldet Funk-Einstellungen
+int s_txp = 0, s_poll = 0, s_ch_want = 0;
+uint32_t s_tx_fail = 0, s_nwk_err = 0, s_unav = 0, s_up = 0;
 uint8_t s_open = 0;
 uint32_t s_open_ms = 0;
 // Einstellungsseite: nur solange sie offen ist
@@ -141,6 +143,14 @@ void on_line(const char *line) {
         s_ready = j["ready"] | false;
         s_pan = j["pan"] | 0;
         s_ch = j["ch"] | 0;
+        s_radio = !j["poll"].isNull();
+        s_txp = j["txp"] | 0;
+        s_poll = j["poll"] | 0;
+        s_ch_want = j["chw"] | 0;
+        s_tx_fail = j["tx_fail"] | 0;
+        s_nwk_err = j["nwk_err"] | 0;
+        s_unav = j["unav"] | 0;
+        s_up = j["up"] | 0;
         s_coord = (const char *)(j["ieee"] | "");
         s_open = j["open"] | 0;
         s_open_ms = millis();
@@ -277,16 +287,8 @@ void on_line(const char *line) {
         log_w("ZB <- %s %s=%s%s", (const char *)(j["ieee"] | ""), kv.key().c_str(), kv.value().as<String>().c_str(),
               (j["old"] | false) ? " (alt)" : "");
   }
-  // Regeln: nur neue Meldungen (nicht die Wiederholung nach einem Neustart), ausserhalb der Sperre
-  if (t == "state" && !(j["old"] | false) && j["p"].is<JsonObject>()) {
-    std::string p;
-    serializeJson(j["p"], p);
-    rules_zb_event(j["ieee"] | "", p);
-  }
-#if HA_DISPLAY
   // Home Assistant (MQTT): neue Werte, Geraete und Namen weitermelden
   if (t == "state" || t == "dev") ha_mqtt_zb_changed(j["ieee"] | "");
-#endif
   if (!ask_refresh.empty()) write_line("{\"c\":\"refresh\",\"ieee\":\"" + ask_refresh + "\"}");
   if (ask_devices) {
     send_simple("devices");
@@ -431,12 +433,32 @@ void zbd_permit(int seconds) {
   write_line(std::string("{\"c\":\"permit\",\"s\":") + std::to_string(seconds < 0 ? 0 : seconds) + "}");
 }
 
+void zbd_radio_set(const char *what, int value) {
+  if (!s_started) return;
+  const char *f = !strcmp(what, "channel") ? "ch" : !strcmp(what, "poll") ? "s" : !strcmp(what, "txpower") ? "v" : nullptr;
+  if (!f) return;
+  write_line(std::string("{\"c\":\"") + what + "\",\"" + f + "\":" + std::to_string(value) + "}");
+  send_simple("info");   // neuen Stand gleich holen (der Kanal selbst wechselt erst nach einigen Sekunden)
+}
+
+void zbd_radio_do(const char *what) {
+  if (!s_started) return;
+  for (const char *k : {"scan", "nb", "setup", "reboot"})
+    if (!strcmp(what, k)) {
+      send_simple(k);
+      if (strcmp(k, "reboot")) send_simple("info");
+      return;
+    }
+}
+
 bool zbd_send_cmd(JsonObjectConst cmd) {
   if (!s_started || !cmd["c"].is<const char *>()) return false;
   std::string s;
   serializeJson(cmd, s);
   if (s.size() >= ZB_LINK_MAX_LINE) return false;
   write_line(s);
+  std::string c = cmd["c"] | "";
+  if (c == "channel" || c == "txpower" || c == "poll") send_simple("info");
   return true;
 }
 
@@ -450,6 +472,16 @@ void zbd_status_json(JsonObject o) {
   o["ready"] = s_ready;
   o["pan"] = s_pan;
   o["ch"] = s_ch;
+  if (s_radio) {
+    JsonObject r = o["radio"].to<JsonObject>();
+    r["txp"] = s_txp;
+    r["poll"] = s_poll;
+    r["ch_want"] = s_ch_want;
+    r["tx_fail"] = s_tx_fail;
+    r["nwk_err"] = s_nwk_err;
+    r["unav"] = s_unav;
+    r["up"] = s_up;
+  }
   o["coord"] = s_coord;
   int left = s_open ? (int)s_open - (int)((millis() - s_open_ms) / 1000) : 0;
   o["open"] = left > 0 ? left : 0;
@@ -491,6 +523,14 @@ ZbdInfo zbd_info() {
   i.coord = s_coord;
   i.pan = s_pan;
   i.ch = s_ch;
+  i.radio = s_radio;
+  i.txp = s_txp;
+  i.poll = s_poll;
+  i.ch_want = s_ch_want;
+  i.tx_fail = s_tx_fail;
+  i.nwk_err = s_nwk_err;
+  i.unav = s_unav;
+  i.up = s_up;
   int left = s_open ? (int)s_open - (int)((millis() - s_open_ms) / 1000) : 0;
   i.open = left > 0 ? left : 0;
   return i;
@@ -616,6 +656,10 @@ uint32_t zbd_structure_sig() {
   auto mix = [&](uint32_t v) { h = (h ^ v) * 16777619u; };
   mix(zbd_present());
   mix(s_ready);
+  mix(s_ch);   // Funk-Einstellungen: die Seite zeigt sie in Auswahlfeldern
+  mix(s_radio);
+  mix((uint32_t)s_txp);
+  mix((uint32_t)s_poll);
   mix(s_open > 0 && millis() - s_open_ms < s_open * 1000UL);
   mix(s_devs.size());
   for (auto &d : s_devs) {
@@ -862,9 +906,7 @@ void send_vals(const std::string &ieee, JsonDocument &p) {
     if (!hit && d->props.size() < 48) d->props.push_back({kv.key().c_str(), v});
   }
   s_state_ver++;
-#if HA_DISPLAY
   ha_mqtt_zb_changed(ieee);   // am Panel geschaltet: Home Assistant sofort mitteilen
-#endif
 }
 }  // namespace
 
@@ -967,6 +1009,24 @@ void zbd_debug(const char *args) {
     log_printf("Zigbee: Zustaende angefordert\n");
     return;
   }
+  // Funk-Diagnose und Einstellungen des Moduls (ab Modul-Firmware mit diesen Befehlen; Ausgabe mit "zb" unter log)
+  if (!strcmp(args, "nb") || !strcmp(args, "scan") || !strcmp(args, "setup") || !strcmp(args, "reboot")) {   // Nachbarn / neu einrichten / Neustart
+    send_simple(args);
+    log_printf("Zigbee: \"%s\" ans Modul gesendet (Ergebnis mit \"zb\" unter log)\n", args);
+    return;
+  }
+  for (const char *k : {"channel", "txpower", "poll"}) {   // "zb channel 20", "zb txpower 20", "zb poll 60" (ohne Zahl: anzeigen)
+    size_t n = strlen(k);
+    if (strncmp(args, k, n) || (args[n] && args[n] != ' ')) continue;
+    const char *a = args + n;
+    while (*a == ' ') a++;
+    const char *f = !strcmp(k, "channel") ? "ch" : !strcmp(k, "poll") ? "s" : "v";
+    std::string l = std::string("{\"c\":\"") + k + "\"";
+    if (*a) l += std::string(",\"") + f + "\":" + std::to_string(atoi(a));
+    write_line(l + "}");
+    log_printf("Zigbee: \"%s\" ans Modul gesendet (Ergebnis mit \"zb\" unter log)\n", args);
+    return;
+  }
   if (!strncmp(args, "trace", 5)) {   // "zb trace" (umschalten), "zb trace on|off"
     const char *a = args + 5;
     while (*a == ' ') a++;
@@ -1012,6 +1072,8 @@ uint32_t zbd_structure_sig() { return 0; }
 void zbd_remove(const std::string &) {}
 void zbd_rename(const std::string &, const std::string &) {}
 void zbd_reset_network() {}
+void zbd_radio_set(const char *, int) {}
+void zbd_radio_do(const char *) {}
 void zbd_config_open(const std::string &) {}
 bool zbd_config_get(std::vector<ZbdCfgItem> &) { return false; }
 void zbd_config_close() {}

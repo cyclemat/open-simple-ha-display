@@ -9,33 +9,12 @@
 #include "../net.h"
 #include "../settings.h"
 #include "../z2m.h"
-#include "../truma.h"
-#include "../victron.h"
-#include "../cerbo.h"
-#include "../gx_find.h"
-#include "../bms.h"
-#include "../mopeka.h"
 
-static void offer_tile(const std::string &key, const std::string &name);   // nach dem Hinzufuegen Kachel anbieten
-static std::string lower_mac(std::string s);
-#include "../panelsat.h"
-#include "../truma_cpplus.h"
-#include "../truma_inetx.h"
-#include "../hymer.h"
-#include "../hobby.h"
-#include "../votronic.h"
 #include "../web_server.h"
-#include "../alde.h"
 #include "../power.h"
 #include "../backup.h"
-#include "../shelly.h"
-#include "../wled.h"
 #include "../sdcard.h"
-#include "../panelsat_pair.h"
-#include "ui_remote.h"
 #include "../zb_direct.h"
-#include "../rules.h"
-#include "../mqtt_broker.h"
 #include "../app.h"
 #include <Arduino.h>
 #include <functional>
@@ -43,8 +22,11 @@ static std::string lower_mac(std::string s);
 #include "esp_heap_caps.h"
 #include "../dbglog.h"
 #include "../tailscale.h"
-#include "../shelly_ble.h"
-#include "../mqtt_disco.h"
+#include "../ha.h"
+#include "../voice.h"
+#include "../esph.h"
+#include "../audio.h"
+#include "ui.h"
 #include "../sdcard.h"
 
 static lv_obj_t *s_scr = nullptr, *s_content = nullptr;
@@ -65,16 +47,11 @@ static lv_obj_t *s_c6_val = nullptr;   // Info: Zeile "Firmware im Funkchip" (ES
 static lv_obj_t *s_info_url = nullptr, *s_info_url2 = nullptr;
 static lv_obj_t *s_dbg_state = nullptr;   // Info: Stand des Debug-Logs
 static lv_obj_t *s_ts_val = nullptr;      // Info: Tailscale
-static std::vector<lv_obj_t *> s_vic_vals;
-static uint32_t s_vic_sig = 0;
-static std::vector<lv_obj_t *> s_sat_vals;   // Satelliten in "Geraete"
-static std::vector<lv_obj_t *> s_rd_vals;    // Zusatzdisplays in "Geraete"
-static lv_obj_t *s_pair_status = nullptr;     // Stand der Satelliten-Einrichtung in "Geraete"
-static uint32_t s_sat_sig = 0;
-static std::vector<lv_obj_t *> s_gx_vals;     // Cerbo GX: Status + fuenf Werte
-static uint32_t s_gx_sig = 0;
 static lv_obj_t *s_clock_val = nullptr;
 static lv_obj_t *s_web_val = nullptr;   // Netzwerk-Seite: Zustand des Webinterface
+// Seiten Home Assistant und Ton
+static lv_obj_t *s_ha_status = nullptr, *s_vc_status = nullptr, *s_es_status = nullptr;
+static lv_obj_t *s_vc_gain_val = nullptr, *s_vc_strict_val = nullptr, *s_aud_vol_val = nullptr, *s_aud_alert_val = nullptr;
 
 bool ui_settings_is_open() { return s_scr != nullptr; }
 static void show_section(int sec);
@@ -86,16 +63,13 @@ static void reset_dynamic() {
   s_bl_val = s_dim_val = nullptr;
   s_clock_val = nullptr;
   s_web_val = nullptr;
+  s_ha_status = s_vc_status = s_es_status = nullptr;
+  s_vc_gain_val = s_vc_strict_val = s_aud_vol_val = s_aud_alert_val = nullptr;
   s_info_url = s_info_url2 = nullptr;
   s_dbg_state = nullptr;
   s_ts_val = nullptr;
   for (auto &p : s_mqtt_vals) p = nullptr;
   for (auto &p : s_info) p = nullptr;
-  s_vic_vals.clear();
-  s_gx_vals.clear();
-  s_sat_vals.clear();
-  s_rd_vals.clear();
-  s_pair_status = nullptr;
 }
 
 static lv_obj_t *heading(const char *title, const char *hint) {
@@ -216,17 +190,10 @@ static void restart_soon() {
 }
 
 static const char *MODE_TITLES[4] = {"Netzwerk", "Router", "Kombi", "WLAN aus"};
-#if SOC_VICTRON_EDITION
-static const char *MODE_TEXT[4] = {"Das Panel hängt im WLAN – z. B. dort, wo auch der Cerbo GX ist.",
-                                   "Das Panel öffnet ein eigenes WLAN – Editor per Handy, kein Heimnetz nötig.",
-                                   "Eigenes WLAN plus Heimnetz mit Internet-Weiterleitung.",
-                                   "Kein WLAN: mehr Speicher, Bluetooth läuft ungestört. Kein Cerbo, kein Editor."};
-#else
 static const char *MODE_TEXT[4] = {"Panel und Hub hängen beide im Heimnetz.",
                                    "Panel öffnet ein eigenes WLAN für den Hub. Kein Heimnetz nötig.",
                                    "Eigenes WLAN für den Hub plus Heimnetz mit Internet-Weiterleitung.",
                                    "Kein WLAN: mehr Speicher, Bluetooth läuft ungestört. Kein MQTT, kein Editor."};
-#endif
 
 static void mode_cb(lv_event_t *e) {
   int m = (int)(intptr_t)lv_event_get_user_data(e);
@@ -248,29 +215,17 @@ static void ap_edit_cb(lv_event_t *e) {
   InputOptions o;
   if (f == 0) {
     o.title = "Name des Panel-WLANs";
-#if SOC_VICTRON_EDITION
-    o.hint = "Unter diesem Namen findest du das Panel im WLAN. Änderung gilt nach einem Neustart.";
-#else
     o.hint = "Unter diesem Namen findet der Hub das Panel. Änderung gilt nach einem Neustart.";
-#endif
     o.initial = g_settings.ap_ssid.c_str();
     o.max_len = 32;
   } else if (f == 1) {
     o.title = "Passwort des Panel-WLANs";
-#if SOC_VICTRON_EDITION
-    o.hint = "8 bis 63 Zeichen. Änderung gilt nach einem Neustart.";
-#else
     o.hint = "8 bis 63 Zeichen. Änderung gilt nach einem Neustart – der Hub muss dann neu verbunden werden.";
-#endif
     o.initial = g_settings.ap_pass.c_str();
     o.max_len = 63;
   } else {
     o.title = "Funkkanal (1–13)";
-#if SOC_VICTRON_EDITION
-    o.hint = "Funkkanal des Panel-WLANs (1–13).";
-#else
     o.hint = "Möglichst weit weg vom Zigbee-Kanal: bei Zigbee 11 eignet sich WLAN 13, bei Zigbee 25 WLAN 1.";
-#endif
     o.initial = std::to_string(g_settings.ap_channel);
     o.numeric = true;
     o.max_len = 2;
@@ -396,9 +351,7 @@ static void build_wifi() {
     lv_obj_set_width(d, lv_pct(100));
     lv_obj_add_event_cb(c, mode_cb, LV_EVENT_CLICKED, (void *)(intptr_t)m);
   }
-#if HA_DISPLAY
   lv_obj_add_flag(modes, LV_OBJ_FLAG_HIDDEN);   // nur Haus-WLAN; das eigene WLAN gibt es allein zum Einrichten
-#endif
   if (net_mode() != g_settings.net_mode) {
     ui_label(s_content, "Neue Betriebsart ist gespeichert und gilt nach dem Neustart.", F_SMALL, C_AMBER);
   }
@@ -412,15 +365,10 @@ static void build_wifi() {
     ui_row(g, "Name", g_settings.ap_ssid.c_str(), ap_edit_cb, (void *)(intptr_t)0);
     ui_row(g, "Passwort", g_settings.ap_pass.c_str(), ap_edit_cb, (void *)(intptr_t)1);
     ui_row(g, "Kanal", ch, ap_edit_cb, (void *)(intptr_t)2);
-#if SOC_VICTRON_EDITION
-    lv_obj_t *h = ui_label(s_content, "Mit dem Handy dieses WLAN wählen – der Editor ist dann unter http://192.168.4.1/ erreichbar.",
-                           F_SMALL, C_TEXT2);
-#else
     lv_obj_t *h = ui_label(s_content,
                            "Am SMHUB Nano unter Einstellungen > WLAN dieses Netz wählen (2,4 GHz). Der Editor ist dann "
                            "unter http://192.168.4.1/ erreichbar, wenn dein Handy ebenfalls verbunden ist.",
                            F_SMALL, C_TEXT2);
-#endif
     lv_label_set_long_mode(h, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(h, lv_pct(100));
   }
@@ -484,9 +432,7 @@ static void mqtt_row_cb(lv_event_t *e) {
       o.password = true;
       break;
     default:
-#if !SOC_VICTRON_EDITION
-      o.hint = "Wie in Zigbee2MQTT unter mqtt.base_topic – meistens zigbee2mqtt.";
-#endif
+      o.hint = "Unter diesem Topic meldet das Display seine Geräte an Home Assistant. Vorgabe: open-simple-ha.";
       o.initial = s_draft.mqtt_base.c_str();
       break;
   }
@@ -519,19 +465,6 @@ static void mqtt_save_cb(lv_event_t *) {
 }
 
 static void mqtt_rebuild(void *) { show_section(s_sec); }
-#if WITH_BROKER
-// Eingebauter Broker: Panel ist selbst der MQTT-Server (Port 1883) und verbindet sich mit sich selbst
-static void broker_on_cb(lv_event_t *e) {
-  Settings st = settings_copy();
-  st.broker_on = lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED);
-  if (st.broker_on) st.mqtt_on = true;
-  settings_apply(st);
-  broker_apply();
-  z2m_restart();
-  ui_toast(st.broker_on ? "Eingebauter Broker an (Port 1883)." : "Eingebauter Broker aus.");
-  lv_async_call(mqtt_rebuild, nullptr);
-}
-#endif
 static void mqtt_on_cb(lv_event_t *e) {
   Settings st = settings_copy();
   st.mqtt_on = lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED);
@@ -546,54 +479,12 @@ static void auto_cb(lv_event_t *e) {
   if (s_mqtt_vals[0]) lv_label_set_text(s_mqtt_vals[0], s_draft.mqtt_auto ? "automatisch" : mqtt_value(0).c_str());
 }
 
-#if WITH_MQTT_DISCO
-// ESPHome, Tasmota & Co.: Geraete aus MQTT-Discovery (gilt sofort, nicht ueber "Speichern")
-static void mqd_sw_cb(lv_event_t *e) {
-  bool on = lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED);
-  mqd_set(on, mqd_prefix());
-  ui_toast(on ? "Geräte aus MQTT-Discovery werden gesucht." : "MQTT-Discovery ist aus.");
-}
-static void mqd_section() {
-  subheading("ESPHome, Tasmota & Co.");
-  lv_obj_t *r = lv_obj_create(s_content);
-  ui_plain(r);
-  lv_obj_set_size(r, lv_pct(100), 64);
-  lv_obj_t *t = ui_label(r, "Geräte aus MQTT-Discovery anzeigen", F_BODY, C_TEXT);
-  lv_obj_align(t, LV_ALIGN_LEFT_MID, 4, 0);
-  lv_obj_t *sw = lv_switch_create(r);
-  lv_obj_set_size(sw, 64, 34);
-  lv_obj_set_style_bg_color(sw, C_AMBER, (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
-  if (mqd_enabled()) lv_obj_add_state(sw, LV_STATE_CHECKED);
-  lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -4, 0);
-  lv_obj_add_event_cb(sw, mqd_sw_cb, LV_EVENT_VALUE_CHANGED, nullptr);
-  std::string hint = tr("Geräte, die sich am Broker per Home-Assistant-Discovery melden (ESPHome mit „mqtt:“, Tasmota …), "
-                        "erscheinen wie Satelliten in der Geräteliste – eigene Gruppe je Gerät.");
-  if (mqd_enabled()) {
-    MqdInfo mi = mqd_info();
-    char b[96];
-    snprintf(b, sizeof(b), tr(" Gefunden: %u Werte von %u Geräten."), (unsigned)mi.entities, (unsigned)mi.devices);
-    hint += b;
-  }
-  lv_obj_t *h = ui_label(s_content, hint.c_str(), F_SMALL, C_TEXT2);
-  lv_label_set_long_mode(h, LV_LABEL_LONG_WRAP);
-  lv_obj_set_width(h, lv_pct(100));
-}
-#else
 static void mqd_section() {}
-#endif
 
 static void build_mqtt() {
-#if SOC_VICTRON_EDITION
-  heading("Shelly (MQTT)", "Shelly-Schalter und -Dimmer über einen MQTT-Broker. In der Shelly-App bzw. Weboberfläche "
-                           "MQTT einschalten und denselben Broker eintragen – die Shellys erscheinen dann als Geräte.");
-#elif HA_DISPLAY
   heading("MQTT-Broker", "Der Broker von Home Assistant (Add-on „Mosquitto broker“). Darüber meldet das Display seine "
                          "Zigbee-Geräte, die Display-Helligkeit und den Ton an Home Assistant. Kacheln aus Home Assistant "
                          "brauchen kein MQTT.");
-#else
-  heading("MQTT-Broker", "Derselbe Broker, den auch Zigbee2MQTT benutzt – beim SMHUB Nano der eingebaute Mosquitto. "
-                         "Dort unter MQTT „Allow External“ einschalten, damit das Panel sich verbinden darf.");
-#endif
   s_draft = settings_copy();
   {
     lv_obj_t *r = lv_obj_create(s_content);
@@ -608,53 +499,11 @@ static void build_mqtt() {
     lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -4, 0);
     lv_obj_add_event_cb(sw, mqtt_on_cb, LV_EVENT_VALUE_CHANGED, nullptr);
   }
-#if WITH_BROKER
-  {
-    lv_obj_t *r = lv_obj_create(s_content);
-    ui_plain(r);
-    lv_obj_set_size(r, lv_pct(100), 64);
-    lv_obj_t *t = ui_label(r, "Eingebauter Broker (dieses Panel)", F_BODY, C_TEXT);
-    lv_obj_align(t, LV_ALIGN_LEFT_MID, 4, 0);
-    lv_obj_t *sw = lv_switch_create(r);
-    lv_obj_set_size(sw, 64, 34);
-    lv_obj_set_style_bg_color(sw, C_AMBER, (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
-    if (s_draft.broker_on) lv_obj_add_state(sw, LV_STATE_CHECKED);
-    lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -4, 0);
-    lv_obj_add_event_cb(sw, broker_on_cb, LV_EVENT_VALUE_CHANGED, nullptr);
-    if (s_draft.broker_on) {
-      String ip = net_ip();
-      char b[200];
-#if SOC_VICTRON_EDITION
-      snprintf(b, sizeof(b), tr("Shellys mit diesem Panel verbinden: Server %s, Port 1883%s."), ip.length() ? ip.c_str() : "…",
-               s_draft.broker_user.isEmpty() ? "" : tr(", Benutzer und Passwort wie im Editor"));
-#else
-      snprintf(b, sizeof(b), tr("Geräte mit diesem Panel verbinden: Server %s, Port 1883%s."), ip.length() ? ip.c_str() : "…",
-               s_draft.broker_user.isEmpty() ? "" : tr(", Benutzer und Passwort wie im Editor"));
-#endif
-      lv_obj_t *h = ui_label(s_content, b, F_SMALL, C_TEXT2);
-      lv_label_set_long_mode(h, LV_LABEL_LONG_WRAP);
-      lv_obj_set_width(h, lv_pct(100));
-      s_mqtt_status = ui_label(s_content, z2m_status_text(), F_BODY, C_TEXT2);
-      mqd_section();
-      return;   // eigene Broker-Felder gelten solange nicht
-    }
-  }
-#endif
   if (!s_draft.mqtt_on) {
-#if SOC_VICTRON_EDITION
-    lv_obj_t *h = ui_label(s_content, "MQTT ist aus: keine Shellys. Victron, Cerbo GX, Gas und Akkus laufen weiter.",
-                           F_SMALL, C_TEXT2);
-#elif HA_DISPLAY
     lv_obj_t *h = ui_label(s_content,
                            "MQTT ist aus: Home Assistant sieht die Zigbee-Geräte des Displays nicht. Kacheln aus Home "
                            "Assistant laufen weiter.",
                            F_SMALL, C_TEXT2);
-#else
-    lv_obj_t *h = ui_label(s_content,
-                           "MQTT ist aus: keine Zigbee-Geräte, kein Cerbo über den Broker. Bluetooth-Geräte und "
-                           "Satelliten per UDP/Bluetooth laufen weiter. Spart Speicher und Funkzeit.",
-                           F_SMALL, C_TEXT2);
-#endif
     lv_label_set_long_mode(h, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(h, lv_pct(100));
     return;
@@ -938,6 +787,15 @@ static void clock_open_cb(lv_event_t *) {
   ui_button(br, ICON_CHECK, "Übernehmen", true, clock_ok_cb, nullptr);
 }
 
+static lv_obj_t *switch_row(const char *title, bool on, lv_event_cb_t cb);
+static lv_obj_t *hint_text(const char *text);
+static void bar_min_cb(lv_event_t *e) {
+  Settings st = settings_copy();
+  st.bar_min = lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED);
+  settings_apply(st);
+  ui_settings_changed();   // Kopfleiste und Kachelbereich neu aufbauen
+}
+
 static void build_display() {
   heading("Anzeige", nullptr);
   slider_block("Helligkeit", &s_bl_val, 5, 100, g_settings.brightness, bl_cb);
@@ -992,6 +850,11 @@ static void build_display() {
   lv_label_set_long_mode(ch, LV_LABEL_LONG_WRAP);
   lv_obj_set_width(ch, lv_pct(100));
 
+  subheading("Kopfleiste");
+  switch_row("Nur das Einstellungs-Symbol zeigen", g_settings.bar_min, bar_min_cb);
+  hint_text("Ohne Seitenreiter, Uhr und Statussymbole – Kacheln und Hintergrundbild reichen dann bis ganz nach oben. "
+            "Zwischen den Seiten wechselst du durch Wischen; unten zeigen Punkte, auf welcher Seite du bist.");
+
   subheading("Netzwerkname");
   lv_obj_t *g = group();
   ui_row(g, "Gerätename im Netzwerk", g_settings.hostname.c_str(), hostname_cb, nullptr);
@@ -1004,23 +867,11 @@ void ui_rename_device(const std::string &key) {
   Layout lay = layout_get();
   InputOptions o;
   o.title = "Gerät umbenennen";
-#if !SOC_VICTRON_EDITION
-  o.hint = tr("Name in Zigbee2MQTT: ") + v.name + tr(". Der Name gilt nur für dieses Panel.");
-#endif
+  o.hint = tr("Name in Home Assistant: ") + v.name + tr(". Der Name gilt nur für dieses Panel.");
   o.initial = layout_label(lay, v);
   o.max_len = 48;
-  if (shelly_is_key(key)) {   // Shelly: nur der Name auf dem Panel
-    o.hint = tr("Shelly ") + v.model + " (" + v.ieee + tr("). Der Name gilt nur für dieses Panel.");
-    o.check_label.clear();
-  } else if (shb_is_key(key)) {   // Shelly per Bluetooth: ebenso
-    o.hint = tr("Shelly per Bluetooth ") + v.model + tr(". Der Name gilt nur für dieses Panel.");
-    o.check_label.clear();
-  } else if (wled_is_key(key)) {   // WLED: ebenso
-    o.hint = tr("WLED „") + v.name + "“ (" + v.description + tr("). Der Name gilt nur für dieses Panel.");
-    o.check_label.clear();
-  }
 #if WITH_ZB_DIRECT
-  else if (zbd_is_key(key)) {   // Zigbee direkt (H2-Modul): Name nur auf dem Panel
+  if (zbd_is_key(key)) {   // Zigbee direkt (H2-Modul): Name nur auf dem Panel
     o.hint = tr("Zigbee-Gerät ") + v.vendor + " " + v.model + tr(". Der Name gilt nur für dieses Panel.");
     o.check_label.clear();
   }
@@ -1039,1249 +890,8 @@ void ui_rename_device(const std::string &key) {
   ui_input_open(o);
 }
 
-static std::vector<std::string> s_dev_keys;
-
-static void dev_row_cb(lv_event_t *e) {
-  size_t i = (size_t)(intptr_t)lv_event_get_user_data(e);
-  if (i < s_dev_keys.size()) ui_rename_device(s_dev_keys[i]);
-}
-
-static void arrange_missing_cb(lv_event_t *) {
-  auto all = ui_arrange_items();
-  if (all.empty()) {
-#if SOC_VICTRON_EDITION
-    ui_toast("Noch keine Geräte mit Werten.");
-#else
-    ui_toast("Noch keine Geräte von Zigbee2MQTT empfangen.");
-#endif
-    return;
-  }
-  layout_auto_arrange(all, true);
-  ui_toast("Fehlende Geräte wurden ergänzt.");
-}
-
-static void arrange_all_cb(lv_event_t *) {
-  ui_confirm("Alles neu anordnen?",
-             "Alle Kacheln werden neu verteilt. Eigene Positionen und Größen gehen dabei verloren, Namen bleiben erhalten.",
-             "Neu anordnen", true, [] {
-               auto all = ui_arrange_items();
-               layout_auto_arrange(all, false);
-               ui_toast("Kacheln wurden neu verteilt.");
-             });
-}
-
-static void build_sats();
-
-static void build_devices() {
-  heading("Geräte", "Tippe auf ein Gerät, um seinen Namen zu ändern. Anordnen, Icons und Größen gehen bequemer im Browser-Editor.");
-  lv_obj_t *row = button_row();
-  ui_button(row, ICON_WAND, "Fehlende ergänzen", true, arrange_missing_cb, nullptr);
-  ui_button(row, ICON_GRID, "Alles neu anordnen", false, arrange_all_cb, nullptr);
-  build_sats();
-  auto all = z2m_all();
-  Layout lay = layout_get();
-  s_dev_keys.clear();
-  if (all.empty()) {
-#if SOC_VICTRON_EDITION
-    subheading("Shelly");
-    lv_obj_t *l = ui_label(group(), g_settings.mqtt_on ? (z2m_connected() ? "Noch keine Shellys gefunden." : "Keine Verbindung zum MQTT-Broker.")
-                                                       : "Shellys: unter „Shelly (MQTT)“ einschalten.", F_BODY, C_TEXT2);
-#else
-    subheading("Zigbee2MQTT");
-    lv_obj_t *l = ui_label(group(), z2m_connected() ? z2m_diag_text() : "Keine Verbindung zum MQTT-Broker.", F_BODY, C_TEXT2);
-#endif
-    lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(l, lv_pct(100));
-    return;
-  }
-  // Nach Herkunft gruppiert: Zigbee2MQTT, eingebautes Zigbee, Shelly (MQTT), Shelly per Bluetooth, WLED
-  enum { G_Z2M, G_ZBD, G_SHELLY, G_SHB, G_WLED, G_N };
-  static const char *const G_TITLE[G_N] = {"Zigbee2MQTT", "Zigbee (eingebaut)", "Shelly (MQTT)", "Shelly (Bluetooth)", "WLED"};
-  auto group_of = [](const std::string &k) {
-    if (zbd_is_key(k)) return (int)G_ZBD;
-    if (shb_is_key(k)) return (int)G_SHB;
-    if (shelly_is_key(k)) return (int)G_SHELLY;
-    if (wled_is_key(k)) return (int)G_WLED;
-    return (int)G_Z2M;
-  };
-  size_t shown = 0;
-  for (int gi = 0; gi < G_N; gi++) {
-    lv_obj_t *g = nullptr;
-    for (size_t i = 0; i < all.size() && shown < 80; i++) {
-      const ControlView &v = all[i];
-      if (group_of(v.key) != gi) continue;
-      if (!g) {
-        subheading(SOC_VICTRON_EDITION && gi == G_SHELLY ? "Shelly" : G_TITLE[gi]);
-        g = group();
-      }
-      size_t idx = s_dev_keys.size();
-      s_dev_keys.push_back(v.key);
-      std::string label = layout_label(lay, v);
-      std::string def = v.name + (v.ep.empty() ? "" : " " + v.ep);
-      std::string val = label != def ? def : v.model;
-      ui_row(g, label.c_str(), val.c_str(), dev_row_cb, (void *)(intptr_t)idx);
-      shown++;
-    }
-  }
-}
-
-// ---------------------------------------------------------------- Gasflaschen (Truma LevelControl)
-static const uint16_t GAS_INTERVALS[] = {5, 10, 15, 30, 60};
-static std::vector<TrumaFound> s_gas_found;
-
-static void gas_row_cb(lv_event_t *e) {
-  size_t i = (size_t)(intptr_t)lv_event_get_user_data(e);
-  auto list = truma_list();
-  if (i < list.size()) ui_gas_open(list[i].key);
-}
-
-static void gas_found_cb(lv_event_t *e) {
-  size_t i = (size_t)(intptr_t)lv_event_get_user_data(e);
-  if (i >= s_gas_found.size()) return;
-  TrumaFound f = s_gas_found[i];
-  if (f.configured) {
-    ui_toast("Dieser Sensor ist schon eingerichtet.");
-    return;
-  }
-  InputOptions o;
-  o.title = "Name der Gasflasche";
-  o.hint = tr("Bluetooth-Adresse ") + f.mac + tr(". Zum Beispiel „Flasche links“ oder „Reserve“.");
-  o.initial = tr("Gasflasche ") + std::to_string(truma_list().size() + 1);
-  o.max_len = 32;
-  o.on_ok = [f](const std::string &name, bool) {
-    std::string err = truma_add(f.mac, f.addr_type, name);
-    ui_toast(err.empty() ? "Eingerichtet. Die erste Messung folgt, sobald sich der Sensor meldet." : err.c_str());
-    ui_settings_refresh();
-    if (err.empty()) offer_tile(TRUMA_KEY_PREFIX + lower_mac(f.mac), name);
-  };
-  ui_input_open(o);
-}
-
-static void gas_scan_cb(lv_event_t *) {
-  if (truma_list().size() >= TRUMA_MAX_SENSORS) {
-    ui_toast("Es sind schon vier Gasflaschen eingerichtet.");
-    return;
-  }
-  truma_scan_start();
-  ui_toast("Suche läuft. Der Sensor sendet nur alle paar Minuten – bitte etwas Geduld.");
-}
-
-static void gas_measure_cb(lv_event_t *) {
-  truma_measure("");
-  ui_toast("Messung angefordert.");
-}
-
-static void gas_interval_cb(lv_event_t *e) {
-  truma_set_interval(GAS_INTERVALS[lv_dropdown_get_selected(lv_event_get_target(e))]);
-}
-
-// ---- Mopeka
-static std::vector<MopekaFound> s_mop_found;
-
-static void mop_row_cb(lv_event_t *e) {
-  size_t i = (size_t)(intptr_t)lv_event_get_user_data(e);
-  auto list = mopeka_list();
-  if (i < list.size()) ui_gas_open(list[i].key);
-}
-
-static void mop_found_cb(lv_event_t *e) {
-  size_t i = (size_t)(intptr_t)lv_event_get_user_data(e);
-  if (i >= s_mop_found.size()) return;
-  MopekaFound f = s_mop_found[i];
-  if (f.configured) {
-    ui_toast("Dieser Sensor ist schon eingerichtet.");
-    return;
-  }
-  bool gas = f.model & 0x100 || (f.model != 0x04 && f.model != 0x05 && f.model != 0x0A && f.model != 0x0B && f.model != 0x12);
-  InputOptions o;
-  o.title = gas ? "Name der Gasflasche" : "Name des Tanks";
-  o.hint = tr("Mopeka ") + f.model_text + ", " + f.mac + tr(". Den Flaschentyp wählst du danach in der Detailansicht.");
-  o.initial = (gas ? tr("Gasflasche ") : tr("Tank ")) + std::to_string(ui_gas_list().size() + 1);
-  o.max_len = 32;
-  o.on_ok = [f](const std::string &name, bool) {
-    std::string err = mopeka_add(f.mac, name, 0);
-    if (!err.empty()) {
-      ui_toast(err.c_str());
-    } else {
-      ui_toast("Eingerichtet. Antippen, um den Flaschentyp zu wählen (vorgegeben: 11 kg).");
-      ui_settings_refresh();
-      offer_tile(MOPEKA_KEY_PREFIX + lower_mac(f.mac), name);
-    }
-  };
-  ui_input_open(o);
-}
-
-static void mop_scan_cb(lv_event_t *) {
-  if (mopeka_list().size() >= MOPEKA_MAX_SENSORS) {
-    ui_toast("Es sind schon vier Mopeka-Sensoren eingerichtet.");
-    return;
-  }
-  mopeka_discovery_start();
-  ui_toast("Suche läuft. Am Sensor kurz die Sync-Taste drücken, dann ist er leicht zu erkennen.");
-}
-
-static std::vector<lv_obj_t *> s_mop_vals;
-static uint32_t s_mop_sig = 0;
-
-static std::string mop_value(const MopekaInfo &m) {
-  GasView v;
-  ui_gas_get(m.key, v);
-  std::string val = m.has ? std::to_string(m.percent) + "\xE2\x80\xAF%" + (v.amount.empty() ? "" : ", " + v.amount) : m.status;
-  if (m.has && m.status != "OK") val += std::string(", ") + tr(m.status);
-  return val;
-}
-
-// Aufbau der Mopeka-Liste: aendert er sich, wird die Seite neu gebaut, sonst nur die Werte erneuert
-static uint32_t mop_structure_sig() {
-  uint32_t h = mopeka_discovery_running() ? 7 : 3;
-  for (auto &m : mopeka_list()) {
-    for (char c : m.mac) h = h * 31 + c;
-    for (char c : m.name) h = h * 31 + c;
-  }
-  for (auto &f : mopeka_found()) {
-    for (char c : f.mac) h = h * 31 + c;
-    h = h * 31 + f.button * 2 + f.configured;
-  }
-  return h;
-}
-
-static void build_mopeka(const Layout &lay) {
-  s_mop_vals.clear();
-  s_mop_sig = mop_structure_sig();
-  subheading("Mopeka");
-  lv_obj_t *h = ui_label(s_content,
-                         "Pro Check, Pro Plus, Pro Universal, H2O, TD40 und die älteren Standard-Sensoren. Sie senden ihre "
-                         "Werte laufend – das Panel hört nur mit, die Mopeka-App bleibt nutzbar.",
-                         F_SMALL, C_TEXT2);
-  lv_label_set_long_mode(h, LV_LABEL_LONG_WRAP);
-  lv_obj_set_width(h, lv_pct(100));
-  auto list = mopeka_list();
-  lv_obj_t *g = group();
-  if (list.empty()) ui_label(g, "Noch kein Mopeka-Sensor eingerichtet.", F_BODY, C_TEXT2);
-  for (size_t i = 0; i < list.size(); i++) {
-    GasView v;
-    ui_gas_get(list[i].key, v);
-    s_mop_vals.push_back(ui_row(g, ui_gas_label(lay, v).c_str(), mop_value(list[i]).c_str(), mop_row_cb, (void *)(intptr_t)i));
-  }
-  bool running = mopeka_discovery_running();
-  lv_obj_t *row = button_row();
-  ui_button(row, ICON_SEARCH, running ? "Suche läuft …" : "Mopeka suchen", !running, mop_scan_cb, nullptr);
-
-  s_mop_found = mopeka_found();
-  if (running || !s_mop_found.empty()) {
-    subheading(running ? "Gefundene Mopeka-Sensoren (Suche läuft …)" : "Gefundene Mopeka-Sensoren");
-    lv_obj_t *fg = group();
-    if (s_mop_found.empty()) ui_label(fg, "Noch nichts gefunden. Sync-Taste am Sensor drücken.", F_BODY, C_TEXT2);
-    for (size_t i = 0; i < s_mop_found.size(); i++) {
-      const MopekaFound &f = s_mop_found[i];
-      const char *q = f.rssi > -65 ? "stark" : f.rssi > -80 ? "mittel" : "schwach";
-      char v[80];
-      snprintf(v, sizeof(v), "%s%s%s", f.button ? tr("Taste gedrückt, ") : "", f.configured ? tr("eingerichtet, ") : "", q);
-      ui_row(fg, (f.model_text + " " + f.mac).c_str(), v, mop_found_cb, (void *)(intptr_t)i);
-    }
-  }
-}
-
-// ---- Truma-Heizung (CP Plus / iNet X – je nach Firmware-Schalter)
-static std::vector<std::pair<std::string, lv_obj_t *>> s_heat_vals;
-static uint32_t s_heat_sig = 0;
-
-static uint32_t heat_structure_sig() { return inetx_paired() * 2 + inetx_pairing() + 7; }
-
-#if WITH_HYMER
-// ---- Hymer Connect (SCU per Bluetooth)
-static lv_obj_t *s_hymer_val = nullptr;
-static void hymer_pair_cb(lv_event_t *) {
-  hymer_pair_start();
-  ui_toast("Jetzt am Bedienteil im Fahrzeug „CONNECTION“ drücken – du hast 3 Minuten.");
-}
-static void hymer_forget_cb(lv_event_t *) {
-  ui_confirm("Kopplung lösen?", "Das Panel trennt sich von der Hymer-SCU. Zum erneuten Verbinden musst du neu koppeln.", "Lösen", true,
-             [] { hymer_forget(); });
-}
-
-#endif
-static void heat_row_cb(lv_event_t *e) {
-  const char *key = (const char *)lv_event_get_user_data(e);
-  ui_heat_open(key);
-}
-static void inetx_pair_cb(lv_event_t *) {
-  inetx_pair_start();
-  ui_toast("Jetzt am iNet X „Gerät hinzufügen“ öffnen – du hast 3 Minuten.");
-}
-static void inetx_forget_cb(lv_event_t *) {
-  ui_confirm("Kopplung lösen?", "Das Panel trennt sich vom iNet X. Zum erneuten Verbinden musst du neu koppeln.", "Lösen", true,
-             [] { inetx_forget(); });
-}
-static void cpplus_clock_cb(lv_event_t *) {
-  cpplus_sync_clock();
-  ui_toast(time(nullptr) > 1700000000 ? "Die Uhrzeit geht beim nächsten Abruf ans CP Plus." : "Das Panel kennt die Uhrzeit noch nicht.");
-}
-
-static void build_heat() {
-  s_heat_vals.clear();
-  s_heat_sig = heat_structure_sig();
-  if (!cpplus_enabled() && !alde_enabled() && !(inetx_enabled() && ble_proto_on(BLE_P_INETX))) return;
-  subheading("Heizung");
-  lv_obj_t *g = group();
-  for (auto &h : ui_heat_list()) {
-    bool cp = h.key == TRUMA_HEAT_KEY_CPPLUS, al = h.key == TRUMA_HEAT_KEY_ALDE;
-    const char *key = cp ? TRUMA_HEAT_KEY_CPPLUS : al ? TRUMA_HEAT_KEY_ALDE : TRUMA_HEAT_KEY_INETX;
-    std::string title = cp ? "Truma CP Plus (LIN-Bus)" : al ? h.source + tr(" (LIN-Bus)") : "Truma iNet X (Bluetooth)";
-    lv_obj_t *v = ui_row(g, title.c_str(), h.status.c_str(), heat_row_cb, (void *)key);
-    s_heat_vals.push_back({h.key, v});
-  }
-  lv_obj_t *row = button_row();
-  if (cpplus_enabled()) ui_button(row, ICON_CLOCK, "Uhr ans CP Plus", false, cpplus_clock_cb, nullptr);
-  if (inetx_enabled() && ble_proto_on(BLE_P_INETX)) {
-    if (inetx_pairing()) ui_button(row, ICON_BLUETOOTH, "Kopplung läuft …", false, nullptr, nullptr);
-    else ui_button(row, ICON_BLUETOOTH, inetx_paired() ? "iNet X neu koppeln" : "iNet X koppeln", !inetx_paired(), inetx_pair_cb, nullptr);
-    if (inetx_paired()) ui_button(row, ICON_CLOSE, "Kopplung lösen", false, inetx_forget_cb, nullptr);
-  }
-  std::string hint;
-  if (cpplus_enabled()) hint += tr("CP Plus: Nach dem Anschließen am CP Plus einmal „PR SET“ > Init ausführen, damit es das Panel als iNet Box anmeldet. ");
-  if (alde_enabled()) hint += tr("Alde: LIN-Leitung an die gelbe RJ12-Buchse (Pin 4, Masse Pin 2). Modell, Pins und Baudrate stehen in platformio.ini unter [alde]. ");
-  if (inetx_enabled() && ble_proto_on(BLE_P_INETX)) hint += "iNet X: Erst hier „Koppeln“ tippen, dann am Bedienteil „Gerät hinzufügen“ öffnen. Das iNet X merkt sich höchstens vier Geräte.";
-  lv_obj_t *h = ui_label(s_content, hint.c_str(), F_SMALL, C_TEXT2);
-  lv_label_set_long_mode(h, LV_LABEL_LONG_WRAP);
-  lv_obj_set_width(h, lv_pct(100));
-}
-
-static std::vector<std::pair<uint8_t, lv_obj_t *>> s_hymer_rows;   // Punktnummer -> Wert-Label
-static uint32_t s_hymer_sig = 0;
-
-static std::string hymer_value_text(const SatPoint &p) {
-  if (p.kind == SP_SWITCH || (p.kind == SP_INPUT && p.cls == SC_ONOFF)) return tr(p.on ? "An" : "Aus");
-  if (p.kind == SP_INPUT) return tr(p.on ? "zu" : "offen");
-  if (isnan(p.value)) return "–";
-  char b[32];
-  float a = fabsf(p.value);
-  snprintf(b, sizeof(b), "%.*f %s", p.unit == "%" || a >= 100 ? 0 : a >= 10 ? 1 : 2, p.value, p.unit.c_str());
-  std::string r = b;
-  for (auto &c : r)
-    if (c == '.') c = ',';
-  return r;
-}
-
-// Aufbau der Seite aendert sich (Kopplung, neue Werte): dann neu zeichnen, sonst nur Texte
-static uint32_t hymer_structure_sig() {
-  uint32_t sig = 3 + ble_proto_on(BLE_P_HYMER) * 2 + hymer_paired() * 4 + hymer_pairing() * 8;
-  for (auto &p : hymer_points()) sig = sig * 31 + p.idx;
-  if (!hymer_paired())
-    for (auto &c : hymer_candidates()) {   // Liste der gefundenen Geraete: neu zeichnen, wenn eins dazukommt
-      sig = sig * 31 + c.score;
-      for (char ch : c.mac + c.name) sig = sig * 31 + (uint8_t)ch;
-    }
-  return sig;
-}
-
-void ui_settings_tick_heat() {
-  if (!s_scr || s_sec != SEC_GAS || ui_input_is_open()) return;
-  if (heat_structure_sig() != s_heat_sig) {
-    show_section(SEC_GAS);
-    return;
-  }
-  for (auto &kv : s_heat_vals) {
-    TrumaHeatInfo h;
-    if (ui_heat_get(kv.first, h)) lv_label_set_text(kv.second, h.status.c_str());
-  }
-}
-
-// ---- Auswahl der Bluetooth-Protokolle
-static void proto_rebuild(void *) { show_section(s_sec); }
-static void proto_cb(lv_event_t *e) {
-  uint8_t p = (uint8_t)(intptr_t)lv_event_get_user_data(e);
-  bool on = lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED);
-  ble_proto_set(p, on);
-  if (p == BLE_P_INETX && !on) inetx_disconnect();
-  if (p == BLE_P_HYMER && !on) hymer_disconnect();
-  lv_async_call(proto_rebuild, nullptr);   // die Seite enthaelt den Schalter selbst
-}
-static void proto_switch(const char *title, const char *hint, uint8_t p) {
-  lv_obj_t *r = lv_obj_create(s_content);
-  ui_plain(r);
-  lv_obj_set_size(r, lv_pct(100), 64);
-  lv_obj_set_style_border_side(r, LV_BORDER_SIDE_BOTTOM, 0);
-  lv_obj_set_style_border_width(r, 1, 0);
-  lv_obj_set_style_border_color(r, C_LINE, 0);
-  lv_obj_t *t = ui_label(r, title, F_BODY, C_TEXT);
-  lv_obj_align(t, LV_ALIGN_TOP_LEFT, 8, 8);
-  lv_obj_t *h = ui_label(r, hint, F_SMALL, C_TEXT2);
-  lv_obj_align(h, LV_ALIGN_TOP_LEFT, 8, 36);
-  lv_obj_t *sw = lv_switch_create(r);
-  lv_obj_set_size(sw, 64, 34);
-  lv_obj_set_style_bg_color(sw, C_AMBER, (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
-  if (ble_proto_on(p)) lv_obj_add_state(sw, LV_STATE_CHECKED);
-  lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -4, 0);
-  lv_obj_add_event_cb(sw, proto_cb, LV_EVENT_VALUE_CHANGED, (void *)(intptr_t)p);
-}
-
-#if WITH_SATELLITES
-// ---------------------------------------------------------------- Satelliten
-static uint32_t sat_struct_sig() {
-  uint32_t h = 17;
-  for (auto &c : satpair_candidates())   // Satelliten im Einrichtungsmodus (verschwinden nach 15 s ohne Signal)
-    for (char ch : c.mac) h = h * 31 + ch;
-  h = h * 31 + (uint32_t)satpair_state();
-  h = h * 31 + (uint32_t)satpair_searching();
-  for (auto &n : panelsat_nodes()) {
-    for (char c : n.id) h = h * 31 + c;
-    h = h * 31 + (uint32_t)n.devices;
-  }
-  for (auto &d : ui_remote_list())   // Zusatzdisplays: neue/entfernte bauen die Seite neu
-    for (char c : d.id) h = h * 31 + c;
-  return h;
-}
-
-static std::string sat_summary(const SatNode &n) {
-  std::string via;
-  if (n.via & 1) via += "MQTT";
-  if (n.via & 2) via += via.empty() ? "UDP" : ", UDP";
-  if (n.via & 4) via += via.empty() ? "Bluetooth" : ", Bluetooth";
-  char b[96];
-  snprintf(b, sizeof(b), tr("%s · %u Gerät(e) · %s"), n.online ? tr("online") : tr("offline"), (unsigned)n.devices, via.c_str());
-  std::string s = b;
-  if (!n.ip.empty()) s += " · " + n.ip;   // Adresse gleich sichtbar (Weboberflaeche des Satelliten)
-  return s;
-}
-
-// Satellit im Einrichtungsmodus antippen: WLAN-Daten und Passwort uebertragen (panelsat_pair.cpp)
-static std::vector<std::string> s_pair_macs;
-static void sat_pair_cb(lv_event_t *e) {
-  size_t i = (size_t)(intptr_t)lv_event_get_user_data(e);
-  if (i >= s_pair_macs.size()) return;
-  std::string err = satpair_start(s_pair_macs[i]);
-  if (!err.empty()) ui_toast(err.c_str());
-  else show_section(SEC_DEVICES);
-}
-
-static void sat_row_cb(lv_event_t *e) {
-  size_t i = (size_t)(intptr_t)lv_event_get_user_data(e);
-  auto nodes = panelsat_nodes();
-  if (i >= nodes.size()) return;
-  const SatNode &n = nodes[i];
-  // Antippen: wo seine Weboberflaeche liegt, und "Entfernen" (aus der Liste nehmen)
-  std::string txt;
-  if (!n.ip.empty()) txt = std::string(tr("Weboberfläche: http://")) + n.ip + "/";
-  else if (n.via & 4) txt = tr("Per Bluetooth verbunden (ohne IP). Seine Weboberfläche: WLAN „SOC-Satellite-…“, dann 4.3.2.1.");
-  else txt = tr("Keine IP gemeldet – Weboberfläche über sein eigenes WLAN „SOC-Satellite-…“.");
-  txt += tr("\n\nEntfernen nimmt ihn aus der Liste, seine Kacheln bleiben leer. Sendet er weiter, taucht er wieder auf – "
-            "dann am Satelliten die Sendewege abschalten oder ein anderes Bluetooth-Passwort setzen.");
-  std::string id = n.id;
-  ui_confirm(n.name.c_str(), txt.c_str(), "Entfernen", true, [id] {
-    panelsat_forget(id);
-    show_section(SEC_DEVICES);
-  });
-}
-
-// Zweizeiliger Eintrag: Name oben, Stand darunter (einzeilig ueberlappten lange Namen und lange Texte)
-static lv_obj_t *row2(lv_obj_t *g, const char *title, const char *sub, lv_event_cb_t cb, void *ud) {
-  lv_obj_t *r = lv_obj_create(g);
-  ui_plain(r);
-  lv_obj_set_size(r, lv_pct(100), LV_SIZE_CONTENT);
-  lv_obj_set_style_pad_ver(r, 10, 0);
-  lv_obj_set_style_pad_hor(r, 12, 0);
-  lv_obj_set_style_border_side(r, LV_BORDER_SIDE_BOTTOM, 0);
-  lv_obj_set_style_border_width(r, 1, 0);
-  lv_obj_set_style_border_color(r, C_LINE, 0);
-  lv_obj_set_flex_flow(r, LV_FLEX_FLOW_COLUMN);
-  lv_obj_set_style_pad_row(r, 2, 0);
-  lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
-  if (cb) {
-    lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_bg_opa(r, LV_OPA_COVER, LV_STATE_PRESSED);
-    lv_obj_set_style_bg_color(r, C_FIELD, LV_STATE_PRESSED);
-    lv_obj_add_event_cb(r, cb, LV_EVENT_CLICKED, ud);
-  }
-  lv_obj_t *t = ui_label(r, title, F_BODY, C_TEXT);
-  lv_label_set_long_mode(t, LV_LABEL_LONG_DOT);
-  lv_obj_set_width(t, lv_pct(100));
-  lv_obj_t *v = ui_label(r, sub, F_SMALL, C_TEXT2);
-  lv_label_set_long_mode(v, LV_LABEL_LONG_WRAP);
-  lv_obj_set_width(v, lv_pct(100));
-  return v;
-}
-
-// Zusatzdisplays (ui_remote.cpp): antippen zeigt Adresse und "Entfernen"
-static std::vector<std::string> s_rd_ids;
-static std::string rd_summary(const RdListItem &d) {
-  std::string via = std::string(d.udp ? "UDP" : "") + (d.udp && d.mqtt ? ", " : "") + (d.mqtt ? "MQTT" : "");
-  char b[96];
-  snprintf(b, sizeof(b), tr("%s · %u Kachel(n)%s%s"), d.online ? tr("verbunden") : tr("nicht verbunden"), (unsigned)d.tiles,
-           via.empty() ? "" : " · ", via.c_str());
-  std::string s = b;
-  if (!d.ip.empty()) s += " · " + d.ip;
-  return s;
-}
-static void rd_row_cb(lv_event_t *e) {
-  size_t i = (size_t)(intptr_t)lv_event_get_user_data(e);
-  auto l = ui_remote_list();
-  if (i >= l.size()) return;
-  std::string txt = l[i].ip.empty() ? std::string(tr("Noch keine IP gemeldet.")) : std::string(tr("Weboberfläche: http://")) + l[i].ip + "/";
-  txt += tr("\n\nWelche Kacheln es zeigt: im Editor dieses Panels (Reiter Zusatzdisplays) oder in seiner eigenen "
-            "Weboberfläche. Entfernen nimmt es aus der Liste – solange es läuft, meldet es sich wieder an.");
-  std::string id = l[i].id;
-  ui_confirm(l[i].name.c_str(), txt.c_str(), "Entfernen", true, [id] {
-    ui_remote_forget(id);
-    show_section(SEC_DEVICES);
-  });
-}
-
-static void sat_pw_cb(lv_event_t *) {
-  InputOptions o;
-  o.title = "Bluetooth-Passwort der Satelliten";
-  o.hint = "Gilt für alle Satelliten. Am Satelliten dasselbe Passwort in seiner Weboberfläche eintragen – "
-           "nur dann nimmt das Panel ihn per Bluetooth auf.";
-  o.initial = panelsat_password();
-  o.max_len = 32;
-  o.on_ok = [](const std::string &t, bool) {
-    panelsat_set_password(t);
-    ui_toast("Passwort gespeichert.");
-    show_section(SEC_DEVICES);
-  };
-  ui_input_open(o);
-}
-
-static void sat_search_cb(lv_event_t *) {
-  if (g_settings.net_mode == NET_OFF) {
-    ui_toast("Satelliten brauchen WLAN – am Panel ist „WLAN aus“ eingestellt.");
-    return;
-  }
-  satpair_search_start();
-  show_section(SEC_DEVICES);
-}
-
-static std::string sat_search_text() {
-  uint32_t left = satpair_search_left();
-  char b[120];
-  snprintf(b, sizeof(b), tr("Suche läuft – noch %u:%02u. Am Satelliten die BOOT-Taste 3 s halten (oder 3× schnell aus/ein)."),
-           (unsigned)(left / 60), (unsigned)(left % 60));
-  return b;
-}
-
-static void build_sats() {
-  if (!panelsat_enabled()) return;
-  subheading("Satelliten");
-  lv_obj_t *h = ui_label(s_content,
-                         "Eigene ESP32 mit Sensoren und Relais im Fahrzeug. Sie senden per UDP im WLAN direkt ans Panel "
-                         "(oder über einen MQTT-Broker) – ihre Geräte erscheinen hier und im Editor wie eigene.",
-                         F_SMALL, C_TEXT2);
-  lv_label_set_long_mode(h, LV_LABEL_LONG_WRAP);
-  lv_obj_set_width(h, lv_pct(100));
-  auto nodes = panelsat_nodes();
-  lv_obj_t *g = group();
-  ui_row(g, "Satelliten-Passwort", panelsat_password().c_str(), sat_pw_cb, nullptr);
-  if (nodes.empty()) ui_label(g, "Noch kein Satellit gehört.", F_BODY, C_TEXT2);
-  for (size_t i = 0; i < nodes.size(); i++)
-    s_sat_vals.push_back(row2(g, nodes[i].name.c_str(), sat_summary(nodes[i]).c_str(), sat_row_cb, (void *)(intptr_t)i));
-  // Zusatzdisplays (kleine Displays mit Kacheln dieses Panels) – auch hier sichtbar
-  auto rds = ui_remote_list();
-  s_rd_ids.clear();
-  s_rd_vals.clear();
-  if (!rds.empty()) {
-    subheading("Zusatzdisplays");
-    lv_obj_t *rg = group();
-    for (size_t i = 0; i < rds.size(); i++) {
-      s_rd_vals.push_back(row2(rg, rds[i].name.c_str(), rd_summary(rds[i]).c_str(), rd_row_cb, (void *)(intptr_t)i));
-      s_rd_ids.push_back(rds[i].id);
-    }
-  }
-  // Neuen Satelliten hinzufuegen: 3 Minuten per Bluetooth suchen; am Satelliten BOOT 3 s halten -> erscheint hier,
-  // antippen uebertraegt WLAN-Zugang (je nach Betriebsart) und Passwort, danach spricht er per UDP
-  s_pair_macs.clear();
-  s_pair_status = nullptr;
-  bool searching = satpair_searching();
-  int st = satpair_state();
-  if (!searching) {
-    lv_obj_t *row = button_row();
-    ui_button(row, ICON_PLUS, "Neuen Satelliten hinzufügen", true, sat_search_cb, nullptr);
-  }
-  if (searching || st != 0) {
-    lv_obj_t *pg = group();
-    for (auto &c : satpair_candidates()) {
-      char v[40];
-      snprintf(v, sizeof(v), tr("%d dBm · antippen zum Einrichten"), c.rssi);
-      row2(pg, c.name.c_str(), v, sat_pair_cb, (void *)(intptr_t)s_pair_macs.size());
-      s_pair_macs.push_back(c.mac);
-    }
-    std::string t = st != 0 ? satpair_status() : sat_search_text();
-    s_pair_status = row2(pg, st != 0 ? "Stand" : "Suche", t.c_str(), nullptr, nullptr);
-  }
-  if (g_settings.net_mode == NET_OFF) {
-    lv_obj_t *ph = ui_label(s_content, "Am Panel ist „WLAN aus“ eingestellt – Satelliten brauchen WLAN.", F_SMALL, C_TEXT2);
-    lv_label_set_long_mode(ph, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(ph, lv_pct(100));
-  }
-  s_sat_sig = sat_struct_sig();
-}
-
-void ui_settings_tick_sat() {
-  if (!s_scr || s_sec != SEC_DEVICES || ui_input_is_open() || !panelsat_enabled()) return;
-  if (sat_struct_sig() != s_sat_sig) {
-    show_section(SEC_DEVICES);
-    return;
-  }
-  auto nodes = panelsat_nodes();
-  for (size_t i = 0; i < nodes.size() && i < s_sat_vals.size(); i++) lv_label_set_text(s_sat_vals[i], sat_summary(nodes[i]).c_str());
-  auto rds = ui_remote_list();
-  for (size_t i = 0; i < rds.size() && i < s_rd_vals.size(); i++) lv_label_set_text(s_rd_vals[i], rd_summary(rds[i]).c_str());
-  if (s_pair_status)
-    lv_label_set_text(s_pair_status, (satpair_state() != 0 ? satpair_status() : sat_search_text()).c_str());
-}
-
-#else
-static void build_sats() {}
-void ui_settings_tick_sat() {}
-#endif
-static void build_truma_lc(const Layout &lay) {
-  subheading("Truma LevelControl");
-  lv_obj_t *th = ui_label(s_content,
-#if SOC_VICTRON_EDITION
-                          "Der Sensor erlaubt nur eine Verbindung gleichzeitig: Ist gerade die Truma-App oder der Victron "
-                          "GX verbunden, misst das Panel beim nächsten Durchgang.",
-#else
-                          "Der Sensor erlaubt nur eine Verbindung gleichzeitig: Ist gerade die Truma-App, Home Assistant "
-                          "oder der Victron GX verbunden, misst das Panel beim nächsten Durchgang.",
-#endif
-                          F_SMALL, C_TEXT2);
-  lv_label_set_long_mode(th, LV_LABEL_LONG_WRAP);
-  lv_obj_set_width(th, lv_pct(100));
-  auto list = truma_list();
-  lv_obj_t *g = group();
-  if (list.empty()) ui_label(g, "Noch keine Gasflasche eingerichtet.", F_BODY, C_TEXT2);
-  for (size_t i = 0; i < list.size(); i++) {
-    GasView t;
-    ui_gas_get(list[i].key, t);
-    std::string v = t.has ? std::to_string(t.percent) + "\xE2\x80\xAF%, " + t.amount + ", " + ui_age_text(t.age_s) : t.status;
-    ui_row(g, ui_gas_label(lay, t).c_str(), v.c_str(), gas_row_cb, (void *)(intptr_t)i);
-  }
-  lv_obj_t *row = button_row();
-  ui_button(row, ICON_SEARCH, "Truma suchen", true, gas_scan_cb, nullptr);
-  if (!list.empty()) ui_button(row, ICON_REFRESH, "Alle jetzt messen", false, gas_measure_cb, nullptr);
-
-  s_gas_found = truma_scan_results();
-  if (truma_scan_running() || !s_gas_found.empty()) {
-    subheading(truma_scan_running() ? "Gefundene Sensoren (Suche läuft …)" : "Gefundene Sensoren");
-    lv_obj_t *fg = group();
-    if (s_gas_found.empty()) ui_label(fg, "Noch nichts gefunden. Der Sensor muss in Reichweite sein.", F_BODY, C_TEXT2);
-    for (size_t i = 0; i < s_gas_found.size(); i++) {
-      const TrumaFound &f = s_gas_found[i];
-      const char *q = f.rssi > -65 ? "stark" : f.rssi > -80 ? "mittel" : "schwach";
-      char v[64];
-      snprintf(v, sizeof(v), "%s%s", f.configured ? tr("eingerichtet, ") : "", q);
-      ui_row(fg, (tr("LevelControl ") + f.mac).c_str(), v, gas_found_cb, (void *)(intptr_t)i);
-    }
-  }
-  if (!list.empty()) {
-    subheading("Messen");
-    int sel = 1;
-    for (int i = 0; i < 5; i++)
-      if (GAS_INTERVALS[i] == truma_interval()) sel = i;
-    dropdown_row("Abfrage alle", "5 Minuten\n10 Minuten\n15 Minuten\n30 Minuten\n60 Minuten", sel, gas_interval_cb);
-    lv_obj_t *h = ui_label(s_content, "Häufigeres Messen kostet die Batterie des Sensors mehr.", F_SMALL, C_TEXT2);
-    lv_label_set_long_mode(h, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(h, lv_pct(100));
-  }
-}
-
-#if WITH_HYMER
-static void hymer_switch_cb(lv_event_t *e) {
-  uint8_t idx = (uint8_t)(intptr_t)lv_event_get_user_data(e);
-  if (!hymer_switch(idx, 2)) ui_toast("Hymer ist gerade nicht verbunden.");
-}
-
-static std::vector<std::string> s_hymer_cands;   // Adressen der angezeigten Geraete (Index = user_data)
-static void hymer_cand_cb(lv_event_t *e) {
-  size_t i = (size_t)(intptr_t)lv_event_get_user_data(e);
-  if (i >= s_hymer_cands.size()) return;
-  hymer_pair_with(s_hymer_cands[i]);
-  ui_toast("Jetzt am Bedienteil im Fahrzeug „CONNECTION“ drücken – du hast 3 Minuten.");
-}
-
-static void build_hymer() {
-  s_hymer_val = nullptr;
-  s_hymer_rows.clear();
-  s_hymer_sig = hymer_structure_sig();
-  heading("Hymer Connect", "Licht, Batterie, Tanks und Schalter direkt von der SCU im Fahrzeug (Hymer, Bürstner, Dethleffs, "
-                           "Eriba, LMC …) – per Bluetooth, ohne Cloud.");
-  proto_switch("Hymer Connect", "SCU im Fahrzeug suchen und verbinden", BLE_P_HYMER);
-  if (!ble_proto_on(BLE_P_HYMER)) return;
-  subheading("Verbindung");
-  lv_obj_t *g = group();
-  s_hymer_val = ui_row(g, "SCU (Bluetooth)", hymer_status().c_str(), nullptr, nullptr);
-  lv_obj_t *row = button_row();
-  if (hymer_pairing()) ui_button(row, ICON_BLUETOOTH, "Kopplung läuft …", false, nullptr, nullptr);
-  else ui_button(row, ICON_BLUETOOTH, hymer_paired() ? "Neu koppeln" : "Hymer koppeln", !hymer_paired(), hymer_pair_cb, nullptr);
-  if (hymer_paired()) ui_button(row, ICON_CLOSE, "Kopplung lösen", false, hymer_forget_cb, nullptr);
-  lv_obj_t *h = ui_label(s_content,
-                         "Erst hier „Hymer koppeln“ tippen, dann am Bedienteil im Fahrzeug „CONNECTION“ drücken (3 Minuten Zeit). "
-                         "Die Werte stehen danach im Editor wie die eines Satelliten namens „Hymer“ und lassen sich aufs "
-                         "Panel ziehen.",
-                         F_SMALL, C_TEXT2);
-  lv_label_set_long_mode(h, LV_LABEL_LONG_WRAP);
-  lv_obj_set_width(h, lv_pct(100));
-  if (!hymer_paired()) {
-    // Gefundene Geraete: antippen = genau mit diesem koppeln
-    hymer_browse();
-    s_hymer_cands.clear();
-    subheading("Gefundene Geräte");
-    auto cands = hymer_candidates();
-    if (cands.empty()) {
-      ui_label(s_content, "Suche läuft … Die SCU muss in Reichweite und eingeschaltet sein.", F_SMALL, C_TEXT2);
-    } else {
-      lv_obj_t *cg = group();
-      for (auto &c : cands) {
-        char val[48];
-        snprintf(val, sizeof(val), "%d dBm%s", c.rssi, c.score >= 2 ? " · Hymer" : "");
-        std::string title = c.name.empty() ? c.mac : c.name + "  (" + c.mac + ")";
-        ui_row(cg, title.c_str(), val, hymer_cand_cb, (void *)(intptr_t)s_hymer_cands.size());
-        s_hymer_cands.push_back(c.mac);
-      }
-      lv_obj_t *h3 = ui_label(s_content, "Gerät antippen, dann am Bedienteil „CONNECTION“ drücken.", F_SMALL, C_TEXT2);
-      lv_label_set_long_mode(h3, LV_LABEL_LONG_WRAP);
-      lv_obj_set_width(h3, lv_pct(100));
-    }
-  }
-  auto pts = hymer_points();
-  if (pts.empty()) return;
-  subheading("Werte");
-  lv_obj_t *vg = group();
-  for (auto &p : pts) {
-    bool sw = p.kind == SP_SWITCH;
-    lv_obj_t *v = ui_row(vg, p.name.c_str(), hymer_value_text(p).c_str(), sw ? hymer_switch_cb : nullptr,
-                         (void *)(intptr_t)p.idx);
-    s_hymer_rows.push_back({p.idx, v});
-  }
-  lv_obj_t *h2 = ui_label(s_content, "Schalter und Lichter: Zeile antippen zum Umschalten.", F_SMALL, C_TEXT2);
-  lv_label_set_long_mode(h2, LV_LABEL_LONG_WRAP);
-  lv_obj_set_width(h2, lv_pct(100));
-}
-
-void ui_settings_tick_hymer() {
-  if (!s_scr || s_sec != SEC_HYMER || ui_input_is_open()) return;
-  if (hymer_structure_sig() != s_hymer_sig) {
-    show_section(SEC_HYMER);
-    return;
-  }
-  if (s_hymer_val) lv_label_set_text(s_hymer_val, hymer_status().c_str());
-  if (!hymer_paired()) hymer_browse();   // solange die Seite offen ist, weiter nach Geraeten suchen
-  auto pts = hymer_points();
-  for (auto &r : s_hymer_rows)
-    for (auto &p : pts)
-      if (p.idx == r.first) lv_label_set_text(r.second, hymer_value_text(p).c_str());
-}
-
-#else
-static void build_hymer() {}
-void ui_settings_tick_hymer() {}
-#endif
-#if WITH_HOBBY
-// ---------------------------------------------------------------- Hobby (HobbyConnect-Box per Bluetooth, CI-BUS per Kabel)
-// Teil der Seite "Fahrzeug" (SEC_HYMER), unter Hymer Connect
-static lv_obj_t *s_hb_ble_val = nullptr, *s_hb_ser_val = nullptr;
-static std::vector<std::pair<uint8_t, lv_obj_t *>> s_hb_rows;
-static std::vector<HobbyCand> s_hb_cands;
-static uint32_t s_hb_sig = 0;
-
-static std::string hb_value_text(const SatPoint &p) {
-  if (p.kind == SP_SWITCH || (p.kind == SP_INPUT && p.cls == SC_ONOFF)) return tr(p.on ? "An" : "Aus");
-  if (p.kind == SP_INPUT) return tr(p.on ? "zu" : "offen");
-  if (isnan(p.value)) return "–";
-  char b[32];
-  float a = fabsf(p.value);
-  snprintf(b, sizeof(b), "%.*f %s", p.unit == "%" || p.unit.empty() || a >= 100 ? 0 : 1, p.value, p.unit.c_str());
-  std::string r = b;
-#if UI_DECIMAL_COMMA
-  for (auto &c : r)
-    if (c == '.') c = ',';
-#endif
-  return r;
-}
-
-static uint32_t hobby_structure_sig() {
-  HobbyCfg c = hobby_cfg();
-  uint32_t sig = 7 + c.ble_on * 2 + c.uart_on * 4 + c.uart * 8 + (c.rx + 2) * 64 + (c.tx + 2) * 8192;
-  for (char ch : c.mac) sig = sig * 31 + (uint8_t)ch;
-  for (auto &p : hobby_points()) sig = sig * 31 + p.idx;
-  if (c.ble_on && c.mac.empty())
-    for (auto &x : hobby_candidates())
-      for (char ch : x.mac) sig = sig * 31 + (uint8_t)ch;
-  return sig;
-}
-
-static void hb_rebuild(void *) {
-  if (!s_scr || s_sec != SEC_HYMER) return;
-  lv_coord_t y = lv_obj_get_scroll_y(s_content);
-  show_section(SEC_HYMER);
-  lv_obj_update_layout(s_content);
-  lv_obj_scroll_to_y(s_content, y, LV_ANIM_OFF);
-}
-
-static void hb_cfg_change(const std::function<void(HobbyCfg &)> &f) {
-  HobbyCfg c = hobby_cfg();
-  f(c);
-  hobby_set_cfg(c);
-  lv_async_call(hb_rebuild, nullptr);
-}
-
-static void hb_sw_cb(lv_event_t *e) {
-  int which = (int)(intptr_t)lv_event_get_user_data(e);
-  bool on = lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED);
-  hb_cfg_change([&](HobbyCfg &c) {
-    if (which == 0) c.ble_on = on;
-    else c.uart_on = on;
-  });
-}
-
-static void hb_switch_row(const char *title, const char *hint, bool on, int which) {
-  lv_obj_t *r = lv_obj_create(s_content);
-  ui_plain(r);
-  lv_obj_set_size(r, lv_pct(100), 64);
-  lv_obj_set_style_border_side(r, LV_BORDER_SIDE_BOTTOM, 0);
-  lv_obj_set_style_border_width(r, 1, 0);
-  lv_obj_set_style_border_color(r, C_LINE, 0);
-  lv_obj_t *t = ui_label(r, title, F_BODY, C_TEXT);
-  lv_obj_align(t, LV_ALIGN_TOP_LEFT, 8, 8);
-  lv_obj_t *h = ui_label(r, hint, F_SMALL, C_TEXT2);
-  lv_obj_align(h, LV_ALIGN_TOP_LEFT, 8, 36);
-  lv_obj_t *sw = lv_switch_create(r);
-  lv_obj_set_size(sw, 64, 34);
-  lv_obj_set_style_bg_color(sw, C_AMBER, (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
-  if (on) lv_obj_add_state(sw, LV_STATE_CHECKED);
-  lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -4, 0);
-  lv_obj_add_event_cb(sw, hb_sw_cb, LV_EVENT_VALUE_CHANGED, (void *)(intptr_t)which);
-}
-
-static void hb_cand_cb(lv_event_t *e) {
-  size_t i = (size_t)(intptr_t)lv_event_get_user_data(e);
-  if (i >= s_hb_cands.size()) return;
-  HobbyCand x = s_hb_cands[i];
-  hb_cfg_change([&](HobbyCfg &c) {
-    c.mac = x.mac;
-    c.mac_type = x.type;
-  });
-  ui_toast("Box gewählt – verbinde …");
-}
-
-static void hb_forget_cb(lv_event_t *) {
-  ui_confirm("Andere Box wählen", "Die gemerkte HobbyConnect-Box vergessen und neu suchen?", "Vergessen", false,
-             [] { hb_cfg_change([](HobbyCfg &c) { c.mac.clear(); }); });
-}
-
-static void hb_uart_cb(lv_event_t *) {
-  hb_cfg_change([](HobbyCfg &c) {
-    int n = hobby_uart_count();
-    c.uart = c.uart + 1 >= n ? 1 : c.uart + 1;   // UART0 = Konsole/USB, nicht anbieten
-  });
-}
-
-static void hb_pin_cb(lv_event_t *e) {
-  bool rx = (intptr_t)lv_event_get_user_data(e) == 0;
-  HobbyCfg c = hobby_cfg();
-  InputOptions o;
-  o.title = rx ? "RX-Pin (GPIO)" : "TX-Pin (GPIO)";
-  o.hint = rx ? "GPIO, an dem die Sendeleitung des RS232-Wandlers (TXD) hängt; leer = keiner"
-              : "GPIO zur Empfangsleitung des RS232-Wandlers (RXD); leer = keiner";
-  int8_t cur = rx ? c.rx : c.tx;
-  o.initial = cur >= 0 ? std::to_string(cur) : "";
-  o.numeric = true;
-  o.max_len = 2;
-  o.on_ok = [rx](const std::string &t, bool) {
-    int v = t.empty() ? -1 : atoi(t.c_str());
-    if (v < -1 || v > 54) v = -1;
-    hb_cfg_change([&](HobbyCfg &c) {
-      if (rx) c.rx = (int8_t)v;
-      else c.tx = (int8_t)v;
-    });
-  };
-  ui_input_open(o);
-}
-
-static void hb_point_cb(lv_event_t *e) {
-  uint8_t idx = (uint8_t)(intptr_t)lv_event_get_user_data(e);
-  for (auto &p : hobby_points())
-    if (p.idx == idx && !hobby_switch(idx, !p.on)) ui_toast("Gerade nicht schaltbar (nicht verbunden; Hauptschalter nur über das Kabel).");
-}
-
-static void hb_tiles_cb(lv_event_t *) {
-  std::vector<ControlView> add;
-  VictronInfo v;
-  if (hobby_battery(v)) {
-    ControlView cv;
-    cv.key = v.key;
-    cv.name = v.name;
-    add.push_back(cv);
-  }
-  for (auto &p : panelsat_point_list())
-    if (p.sat == HOBBY_SAT_ID) {
-      ControlView cv;
-      cv.key = p.key;
-      cv.name = p.name;
-      add.push_back(cv);
-    }
-  if (add.empty()) {
-    ui_toast("Noch keine Werte – erst verbinden.");
-    return;
-  }
-  layout_auto_arrange(add, true);
-  ui_toast("Kacheln angelegt (vorhandene bleiben).");
-}
-
-static void build_hobby() {
-  s_hb_ble_val = s_hb_ser_val = nullptr;
-  s_hb_rows.clear();
-  s_hb_sig = hobby_structure_sig();
-  HobbyCfg c = hobby_cfg();
-  heading("Hobby", "Wohnwagen und Reisemobile von Hobby: Licht, Bordbatterie, Wasser, Heizung, Kühlschrank und Klima – "
-                   "per Bluetooth über die HobbyConnect-Box oder per Kabel direkt am Steuergerät (LSG, CI-BUS).");
-  hb_switch_row("HobbyConnect-Box", "Box im Fahrzeug per Bluetooth verbinden", c.ble_on, 0);
-  if (c.ble_on) {
-    lv_obj_t *g = group();
-    s_hb_ble_val = ui_row(g, "Box (Bluetooth)", hobby_status().c_str(), nullptr, nullptr, false);
-    if (!c.mac.empty()) {
-      ui_row(g, "Adresse", c.mac.c_str(), hb_forget_cb, nullptr);
-    } else {
-      hobby_search(60000);
-      s_hb_cands = hobby_candidates();
-      if (s_hb_cands.empty()) {
-        lv_obj_t *h = ui_label(s_content, "Suche läuft … Die Box muss eingeschaltet und in Reichweite sein; die Hobby-App "
-                                          "auf dem Handy vorher trennen.", F_SMALL, C_TEXT2);
-        lv_label_set_long_mode(h, LV_LABEL_LONG_WRAP);
-        lv_obj_set_width(h, lv_pct(100));
-      } else {
-        lv_obj_t *cg = group();
-        for (size_t i = 0; i < s_hb_cands.size(); i++) {
-          auto &x = s_hb_cands[i];
-          char val[24];
-          snprintf(val, sizeof(val), "%d dBm", x.rssi);
-          std::string t = (x.name.empty() ? std::string("HobbyConnect") : x.name) + "  (" + x.mac + ")";
-          ui_row(cg, t.c_str(), val, hb_cand_cb, (void *)(intptr_t)i);
-        }
-      }
-    }
-  }
-  hb_switch_row("CI-BUS am LSG (Kabel)", "Ersetzt die Box: RS232-Wandler an einer seriellen Schnittstelle", c.uart_on, 1);
-  if (c.uart_on) {
-    lv_obj_t *g = group();
-    s_hb_ser_val = ui_row(g, "Status", hobby_uart_status().c_str(), nullptr, nullptr, false);
-    char b[16];
-    snprintf(b, sizeof(b), "UART%d", c.uart);
-    ui_row(g, "Schnittstelle", b, hb_uart_cb, nullptr);
-    std::string rx = c.rx >= 0 ? "GPIO " + std::to_string(c.rx) : std::string(tr("nicht gesetzt"));
-    std::string tx = c.tx >= 0 ? "GPIO " + std::to_string(c.tx) : std::string(tr("nicht gesetzt"));
-    ui_row(g, "RX-Pin", rx.c_str(), hb_pin_cb, (void *)0);
-    ui_row(g, "TX-Pin", tx.c_str(), hb_pin_cb, (void *)1);
-    lv_obj_t *h = ui_label(s_content,
-                           "Das LSG spricht RS232 (±12 V): nur über einen RS232-TTL-Wandler (z. B. MAX3232, 3,3 V) "
-                           "anschließen, 115200 Baud. Waveshare 7\": UART-Stiftleiste (GPIO 15/16). Die Nummern der Werte "
-                           "holt das Panel selbst vom LSG.",
-                           F_SMALL, C_TEXT2);
-    lv_label_set_long_mode(h, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(h, lv_pct(100));
-#if WITH_ZB_DIRECT
-    if (c.uart == (int)ZBD_UART && zbd_enabled()) {
-      char w[96];
-      snprintf(w, sizeof(w), tr("Achtung: UART%d benutzt das Zigbee-Modul – bitte eine andere wählen."), (int)ZBD_UART);
-      lv_obj_t *wl = ui_label(s_content, "", F_SMALL, C_RED);
-      (lv_label_set_text)(wl, w);
-    }
-#endif
-  }
-  auto pts = hobby_points();
-  if (pts.empty()) return;
-  subheading("Werte");
-  lv_obj_t *vg = group();
-  for (auto &p : pts) {
-    bool sw = p.kind == SP_SWITCH;
-    lv_obj_t *v = ui_row(vg, p.name.c_str(), hb_value_text(p).c_str(), sw ? hb_point_cb : nullptr, (void *)(intptr_t)p.idx, sw);
-    s_hb_rows.push_back({p.idx, v});
-  }
-  lv_obj_t *row = button_row();
-  ui_button(row, ICON_PLUS, "Kacheln anlegen", true, hb_tiles_cb, nullptr);
-  lv_obj_t *h2 = ui_label(s_content, "Schalter und Lichter: Zeile antippen. Im Editor stehen die Werte in der "
-                                     "Geräteliste unter „Hobby“, die Bordbatterie als Batteriewächter.", F_SMALL, C_TEXT2);
-  lv_label_set_long_mode(h2, LV_LABEL_LONG_WRAP);
-  lv_obj_set_width(h2, lv_pct(100));
-}
-
-void ui_settings_tick_hobby() {
-  if (!s_scr || s_sec != SEC_HYMER || ui_input_is_open()) return;
-  if (hobby_structure_sig() != s_hb_sig) {
-    hb_rebuild(nullptr);
-    return;
-  }
-  HobbyCfg c = hobby_cfg();
-  if (c.ble_on && c.mac.empty()) hobby_search(60000);   // solange die Seite offen ist, weiter suchen
-  if (s_hb_ble_val) lv_label_set_text(s_hb_ble_val, hobby_status().c_str());
-  if (s_hb_ser_val) lv_label_set_text(s_hb_ser_val, hobby_uart_status().c_str());
-  auto pts = hobby_points();
-  for (auto &r : s_hb_rows)
-    for (auto &p : pts)
-      if (p.idx == r.first) lv_label_set_text(r.second, hb_value_text(p).c_str());
-}
-#else
-static void build_hobby() {}
-void ui_settings_tick_hobby() {}
-#endif
-#if WITH_VOTRONIC
-// ---------------------------------------------------------------- Votronic (S-BC per Bluetooth, Display-Link per Kabel)
-static lv_obj_t *s_vt_ble_val = nullptr, *s_vt_ser_val = nullptr;
-static std::vector<lv_obj_t *> s_vt_rows;
-static std::vector<VotronicCand> s_vt_cands;
-static uint32_t s_vt_sig = 0;
-
-static uint32_t votronic_structure_sig() {
-  VotronicCfg c = votronic_cfg();
-  uint32_t sig = 11 + c.ble_on * 2 + c.uart_on * 4 + c.uart * 8 + (c.rx + 2) * 64;
-  for (char ch : c.mac) sig = sig * 31 + (uint8_t)ch;
-  for (char ch : c.pin) sig = sig * 31 + (uint8_t)ch;
-  for (auto &r : votronic_rows()) {
-    for (char ch : r.dev) sig = sig * 31 + (uint8_t)ch;
-    for (char ch : r.name) sig = sig * 31 + (uint8_t)ch;
-  }
-  if (c.ble_on && c.mac.empty())
-    for (auto &x : votronic_candidates())
-      for (char ch : x.mac) sig = sig * 31 + (uint8_t)ch;
-  return sig;
-}
-
-static void vt_rebuild(void *) {
-  if (!s_scr || s_sec != SEC_VOTRONIC) return;
-  lv_coord_t y = lv_obj_get_scroll_y(s_content);
-  show_section(SEC_VOTRONIC);
-  lv_obj_update_layout(s_content);
-  lv_obj_scroll_to_y(s_content, y, LV_ANIM_OFF);
-}
-
-static void vt_cfg_change(const std::function<void(VotronicCfg &)> &f) {
-  VotronicCfg c = votronic_cfg();
-  f(c);
-  votronic_set_cfg(c);
-  lv_async_call(vt_rebuild, nullptr);
-}
-
-static void vt_sw_cb(lv_event_t *e) {
-  int which = (int)(intptr_t)lv_event_get_user_data(e);
-  bool on = lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED);
-  vt_cfg_change([&](VotronicCfg &c) {
-    if (which == 0) c.ble_on = on;
-    else c.uart_on = on;
-  });
-}
-
-static void vt_switch_row(const char *title, const char *hint, bool on, int which) {
-  lv_obj_t *r = lv_obj_create(s_content);
-  ui_plain(r);
-  lv_obj_set_size(r, lv_pct(100), 64);
-  lv_obj_set_style_border_side(r, LV_BORDER_SIDE_BOTTOM, 0);
-  lv_obj_set_style_border_width(r, 1, 0);
-  lv_obj_set_style_border_color(r, C_LINE, 0);
-  lv_obj_t *t = ui_label(r, title, F_BODY, C_TEXT);
-  lv_obj_align(t, LV_ALIGN_TOP_LEFT, 8, 8);
-  lv_obj_t *h = ui_label(r, hint, F_SMALL, C_TEXT2);
-  lv_obj_align(h, LV_ALIGN_TOP_LEFT, 8, 36);
-  lv_obj_t *sw = lv_switch_create(r);
-  lv_obj_set_size(sw, 64, 34);
-  lv_obj_set_style_bg_color(sw, C_AMBER, (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
-  if (on) lv_obj_add_state(sw, LV_STATE_CHECKED);
-  lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -4, 0);
-  lv_obj_add_event_cb(sw, vt_sw_cb, LV_EVENT_VALUE_CHANGED, (void *)(intptr_t)which);
-}
-
-static void vt_hint(const char *txt) {
-  lv_obj_t *h = ui_label(s_content, txt, F_SMALL, C_TEXT2);
-  lv_label_set_long_mode(h, LV_LABEL_LONG_WRAP);
-  lv_obj_set_width(h, lv_pct(100));
-}
-
-static void vt_cand_cb(lv_event_t *e) {
-  size_t i = (size_t)(intptr_t)lv_event_get_user_data(e);
-  if (i >= s_vt_cands.size()) return;
-  VotronicCand x = s_vt_cands[i];
-  vt_cfg_change([&](VotronicCfg &c) {
-    c.mac = x.mac;
-    c.mac_type = x.type;
-  });
-  ui_toast("S-BC gewählt – verbinde und kopple …");
-}
-
-static void vt_forget_cb(lv_event_t *) {
-  ui_confirm("Anderen S-BC wählen", "Den gemerkten Bluetooth Connector vergessen und neu suchen?", "Vergessen", false,
-             [] { vt_cfg_change([](VotronicCfg &c) { c.mac.clear(); }); });
-}
-
-static void vt_mac_cb(lv_event_t *) {
-  InputOptions o;
-  o.title = "Adresse des S-BC";
-  o.hint = "Bluetooth-Adresse, z. B. aa:bb:cc:dd:ee:ff – wenn die Suche den S-BC nicht findet";
-  o.initial = votronic_cfg().mac;
-  o.max_len = 17;
-  o.on_ok = [](const std::string &t, bool) {
-    std::string m = t;
-    for (auto &ch : m) ch = (char)tolower((unsigned char)ch);
-    if (m.size() != 17 || m[2] != ':' || m[5] != ':') {
-      ui_toast("Adresse im Format aa:bb:cc:dd:ee:ff eingeben.");
-      return;
-    }
-    vt_cfg_change([&](VotronicCfg &c) {
-      c.mac = m;
-      c.mac_type = 0;
-    });
-  };
-  ui_input_open(o);
-}
-
-static void vt_pin_cb(lv_event_t *) {
-  InputOptions o;
-  o.title = "Kopplungs-PIN";
-  o.hint = "PIN des S-BC (ab Werk 173928); leer = Standard";
-  o.initial = votronic_cfg().pin;
-  o.numeric = true;
-  o.max_len = 6;
-  o.on_ok = [](const std::string &t, bool) { vt_cfg_change([&](VotronicCfg &c) { c.pin = t.empty() ? VOTRONIC_PIN_DEFAULT : t; }); };
-  ui_input_open(o);
-}
-
-static void vt_uart_cb(lv_event_t *) {
-  vt_cfg_change([](VotronicCfg &c) {
-    int n = votronic_uart_count();
-    c.uart = c.uart + 1 >= n ? 1 : c.uart + 1;   // UART0 = Konsole/USB, nicht anbieten
-  });
-}
-
-static void vt_rx_cb(lv_event_t *) {
-  VotronicCfg c = votronic_cfg();
-  InputOptions o;
-  o.title = "RX-Pin (GPIO)";
-  o.hint = "GPIO, an dem die Sendeleitung (TXD, RJ11 Pin 1) des Votronic-Geräts hängt; leer = keiner";
-  o.initial = c.rx >= 0 ? std::to_string(c.rx) : "";
-  o.numeric = true;
-  o.max_len = 2;
-  o.on_ok = [](const std::string &t, bool) {
-    int v = t.empty() ? -1 : atoi(t.c_str());
-    if (v < -1 || v > 54) v = -1;
-    vt_cfg_change([&](VotronicCfg &c) { c.rx = (int8_t)v; });
-  };
-  ui_input_open(o);
-}
-
-static void vt_tiles_cb(lv_event_t *) {
-  std::vector<ControlView> add;
-  for (auto &v : votronic_list()) {
-    ControlView cv;
-    cv.key = v.key;
-    cv.name = v.name;
-    add.push_back(cv);
-  }
-  if (add.empty()) {
-    ui_toast("Noch keine Werte – erst verbinden.");
-    return;
-  }
-  layout_auto_arrange(add, true);
-  ui_toast("Kacheln angelegt (vorhandene bleiben).");
-}
-
-static void build_votronic() {
-  s_vt_ble_val = s_vt_ser_val = nullptr;
-  s_vt_rows.clear();
-  s_vt_sig = votronic_structure_sig();
-  VotronicCfg c = votronic_cfg();
-  heading("Votronic", "Batteriecomputer und Smart Shunt, Solarregler (SR/MPP), Ladegeräte (VBCS, VAC) und Ladebooster (VCC) "
-                      "von Votronic – per Bluetooth über den Bluetooth Connector S-BC oder per Kabel an der Display-Buchse "
-                      "eines Geräts. Nur Anzeige, das Panel stellt an den Geräten nichts ein. Noch nicht an echten Geräten getestet.");
-  vt_switch_row("Bluetooth Connector S-BC", "Batteriecomputer und Solarregler per Bluetooth", c.ble_on, 0);
-  if (c.ble_on) {
-    lv_obj_t *g = group();
-    s_vt_ble_val = ui_row(g, "Status", votronic_status().c_str(), nullptr, nullptr, false);
-    if (!c.mac.empty()) {
-      ui_row(g, "Adresse", c.mac.c_str(), vt_forget_cb, nullptr);
-    } else {
-      votronic_search(60000);
-      s_vt_cands = votronic_candidates();
-      ui_row(g, "Adresse", tr("von Hand eingeben"), vt_mac_cb, nullptr);
-    }
-    ui_row(g, "Kopplungs-PIN", c.pin.c_str(), vt_pin_cb, nullptr);
-    if (c.mac.empty()) {
-      if (s_vt_cands.empty()) {
-        vt_hint("Suche läuft … Der S-BC muss Strom haben und in Reichweite sein; die Votronic-App auf dem Handy vorher trennen.");
-      } else {
-        lv_obj_t *cg = group();
-        for (size_t i = 0; i < s_vt_cands.size(); i++) {
-          auto &x = s_vt_cands[i];
-          char val[24];
-          snprintf(val, sizeof(val), "%d dBm", x.rssi);
-          std::string t = (x.name.empty() ? std::string("Votronic") : x.name) + "  (" + x.mac + ")";
-          ui_row(cg, t.c_str(), val, vt_cand_cb, (void *)(intptr_t)i);
-        }
-      }
-    }
-    vt_hint("Erstes Koppeln: am S-BC die Taste kurz drücken, dann verbindet sich das Panel – leuchten beide LEDs, hat es "
-            "geklappt. Die PIN ist ab Werk 173928.");
-  }
-  vt_switch_row("Display-Link (Kabel)", "Display-Buchse eines Votronic-Geräts an einer seriellen Schnittstelle", c.uart_on, 1);
-  if (c.uart_on) {
-    lv_obj_t *g = group();
-    s_vt_ser_val = ui_row(g, "Status", votronic_uart_status().c_str(), nullptr, nullptr, false);
-    char b[16];
-    snprintf(b, sizeof(b), "UART%d", c.uart);
-    ui_row(g, "Schnittstelle", b, vt_uart_cb, nullptr);
-    std::string rx = c.rx >= 0 ? "GPIO " + std::to_string(c.rx) : std::string(tr("nicht gesetzt"));
-    ui_row(g, "RX-Pin", rx.c_str(), vt_rx_cb, nullptr);
-    vt_hint("Westernstecker RJ11 (6-polig): Pin 1 TXD an den RX-Pin, Pin 6 GND an GND. Pin 3 frei lassen, Pin 2 (VBAT+) nicht "
-            "zur Versorgung nutzen. 1000 Baud, nur Empfang. Pegel vorher messen – über 3,3 V einen Spannungsteiler davor.");
-#if WITH_ZB_DIRECT
-    if (c.uart == (int)ZBD_UART && zbd_enabled()) {
-      char w[96];
-      snprintf(w, sizeof(w), tr("Achtung: UART%d benutzt das Zigbee-Modul – bitte eine andere wählen."), (int)ZBD_UART);
-      lv_obj_t *wl = ui_label(s_content, "", F_SMALL, C_RED);
-      (lv_label_set_text)(wl, w);
-    }
-#endif
-#if WITH_HOBBY
-    HobbyCfg hc = hobby_cfg();
-    if (hc.uart_on && hc.uart == c.uart) {
-      lv_obj_t *wl = ui_label(s_content, "Achtung: diese Schnittstelle benutzt schon Hobby (CI-BUS).", F_SMALL, C_RED);
-      lv_label_set_long_mode(wl, LV_LABEL_LONG_WRAP);
-      lv_obj_set_width(wl, lv_pct(100));
-    }
-#endif
-  }
-  auto rows = votronic_rows();
-  if (rows.empty()) return;
-  std::string dev;
-  lv_obj_t *vg = nullptr;
-  for (auto &r : rows) {
-    if (r.dev != dev || !vg) {
-      dev = r.dev;
-      subheading(dev.c_str());
-      vg = group();
-    }
-    s_vt_rows.push_back(ui_row(vg, r.name.c_str(), r.value.c_str(), nullptr, nullptr, false));
-  }
-  lv_obj_t *row = button_row();
-  ui_button(row, ICON_PLUS, "Kacheln anlegen", true, vt_tiles_cb, nullptr);
-  vt_hint("Im Editor stehen die Geräte in der Geräteliste wie Victron-Geräte (Batteriewächter, Solarregler …).");
-}
-
-void ui_settings_tick_votronic() {
-  if (!s_scr || s_sec != SEC_VOTRONIC || ui_input_is_open()) return;
-  if (votronic_structure_sig() != s_vt_sig) {
-    vt_rebuild(nullptr);
-    return;
-  }
-  VotronicCfg c = votronic_cfg();
-  if (c.ble_on && c.mac.empty()) votronic_search(60000);   // solange die Seite offen ist, weiter suchen
-  if (s_vt_ble_val) lv_label_set_text(s_vt_ble_val, votronic_status().c_str());
-  if (s_vt_ser_val) lv_label_set_text(s_vt_ser_val, votronic_uart_status().c_str());
-  auto rows = votronic_rows();
-  for (size_t i = 0; i < s_vt_rows.size() && i < rows.size(); i++) lv_label_set_text(s_vt_rows[i], rows[i].value.c_str());
-}
-#else
-static void build_votronic() {}
-void ui_settings_tick_votronic() {}
-#endif
-#if WITH_ZB_DIRECT
 // ---------------------------------------------------------------- Zigbee-Modul (ESP32-H2 im Steckplatz)
+#if WITH_ZB_DIRECT
 static uint32_t s_zb_sig = 0;
 static lv_obj_t *s_zb_status = nullptr, *s_zb_net = nullptr, *s_zb_open = nullptr, *s_zb_log = nullptr;
 static std::vector<std::pair<std::string, lv_obj_t *>> s_zb_rows;   // IEEE-Adresse -> Wert-Label
@@ -2563,10 +1173,92 @@ static void zb_reset_cb(lv_event_t *) {
              });
 }
 
+// ---- Funk: Kanal, Sendeleistung, Abfragen, Diagnose (Befehle ans Modul; der Stand kommt mit der naechsten Meldung)
+static const int ZB_TXP[] = {20, 15, 10, 5, 0, -10, -24};
+static const int ZB_POLL[] = {0, 30, 60, 120, 300, 600};
+static lv_obj_t *s_zb_radio = nullptr;
+static std::string zb_radio_text(const ZbdInfo &i) {
+  if (!i.radio) return "–";
+  char b[96];
+  snprintf(b, sizeof(b), "%u / %u / %u", (unsigned)i.tx_fail, (unsigned)i.nwk_err, (unsigned)i.unav);
+  return b;
+}
+static void zb_channel_cb(lv_event_t *e) {
+  static int want;
+  want = 11 + (int)lv_dropdown_get_selected(lv_event_get_target(e));
+  if (want == zbd_info().ch) return;
+  ui_confirm("Zigbee-Kanal wechseln?",
+             "Das Modul fordert alle Geräte auf, mit umzuziehen. Geräte am Netz folgen meist sofort, Batteriegeräte erst "
+             "beim nächsten Aufwachen – manche müssen neu angelernt werden.",
+             "Wechseln", true, [] {
+               zbd_radio_set("channel", want);
+               ui_toast("Kanalwechsel angefordert – dauert etwa 15 Sekunden.");
+             });
+  lv_async_call(zb_rebuild, nullptr);   // Auswahl zeigt wieder den echten Kanal, bis das Modul den neuen meldet
+}
+static void zb_txp_cb(lv_event_t *e) {
+  uint16_t s = lv_dropdown_get_selected(lv_event_get_target(e));
+  if (s < sizeof(ZB_TXP) / sizeof(ZB_TXP[0])) zbd_radio_set("txpower", ZB_TXP[s]);
+}
+static void zb_poll_cb(lv_event_t *e) {
+  uint16_t s = lv_dropdown_get_selected(lv_event_get_target(e));
+  if (s < sizeof(ZB_POLL) / sizeof(ZB_POLL[0])) zbd_radio_set("poll", ZB_POLL[s]);
+}
+static void zb_scan_cb(lv_event_t *) {
+  zbd_radio_do("scan");
+  ui_toast("Kanalmessung läuft – Ergebnis gleich unter „Meldungen des Moduls“.");
+}
+static void zb_nb_cb(lv_event_t *) {
+  zbd_radio_do("nb");
+  ui_toast("Empfang wird abgefragt – Ergebnis unter „Meldungen des Moduls“.");
+}
+static void zb_setup_cb(lv_event_t *) {
+  zbd_radio_do("setup");
+  ui_toast("Geräte werden neu eingerichtet.");
+}
+static void zb_reboot_cb(lv_event_t *) {
+  ui_confirm("Zigbee-Modul neu starten?", "Netz und Geräte bleiben erhalten. Das Modul ist nach etwa 10 Sekunden wieder da.",
+             "Neu starten", false, [] {
+               zbd_radio_do("reboot");
+               ui_toast("Modul startet neu …");
+             });
+}
+static void zb_radio_section(const ZbdInfo &in) {
+  s_zb_radio = nullptr;
+  if (!in.present || !in.ready) return;
+  subheading("Funk");
+  if (!in.radio) {
+    hint_text("Die Firmware des Zigbee-Moduls ist zu alt für diese Einstellungen – bitte das Modul aktualisieren.");
+    return;
+  }
+  int chs = in.ch >= 11 && in.ch <= 26 ? in.ch - 11 : 0;
+  dropdown_row("Kanal", "11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26", chs, zb_channel_cb);
+  hint_text("Zigbee und WLAN teilen sich das 2,4-GHz-Band. Neben WLAN-Kanal 1, 6 und 11 sind die Zigbee-Kanäle 15, 20 und "
+            "25 am ruhigsten. „Kanäle messen“ zeigt, wo es still ist.");
+  int ts = 0;
+  for (size_t k = 0; k < sizeof(ZB_TXP) / sizeof(ZB_TXP[0]); k++)
+    if (abs(ZB_TXP[k] - in.txp) < abs(ZB_TXP[ts] - in.txp)) ts = (int)k;
+  dropdown_row("Sendeleistung", "20 dBm (voll)\n15 dBm\n10 dBm\n5 dBm\n0 dBm\n-10 dBm\n-24 dBm (kleinste)", ts, zb_txp_cb);
+  int ps = 0;
+  for (size_t k = 0; k < sizeof(ZB_POLL) / sizeof(ZB_POLL[0]); k++)
+    if (abs(ZB_POLL[k] - in.poll) < abs(ZB_POLL[ps] - in.poll)) ps = (int)k;
+  dropdown_row("Messwerte abfragen", "Aus\nalle 30 s\njede Minute\nalle 2 min\nalle 5 min\nalle 10 min", ps, zb_poll_cb);
+  hint_text("Fragt Leistung, Spannung und Zähler ab, wenn ein Gerät sie nicht von selbst meldet. Bei schwachem Empfang "
+            "seltener oder aus – jede Abfrage belegt den Funk.");
+  lv_obj_t *g = group();
+  s_zb_radio = ui_row(g, "Sendefehler / Netzfehler / nicht erreichbar", zb_radio_text(in).c_str(), nullptr, nullptr, false);
+  lv_obj_t *row = button_row();
+  ui_button(row, ICON_REFRESH, "Kanäle messen", false, zb_scan_cb, nullptr);
+  ui_button(row, ICON_REFRESH, "Empfang prüfen", false, zb_nb_cb, nullptr);
+  lv_obj_t *row2 = button_row();
+  ui_button(row2, ICON_REFRESH, "Geräte neu einrichten", false, zb_setup_cb, nullptr);
+  ui_button(row2, ICON_REFRESH, "Modul neu starten", false, zb_reboot_cb, nullptr);
+}
+
 static void build_zigbee() {
   s_zb_sig = zbd_structure_sig();
   if (!s_zb_dev.empty()) {
-    s_zb_status = s_zb_net = s_zb_open = s_zb_log = nullptr;
+    s_zb_status = s_zb_net = s_zb_open = s_zb_log = s_zb_radio = nullptr;
     s_zb_rows.clear();
     build_zigbee_device();
     return;
@@ -2574,8 +1266,8 @@ static void build_zigbee() {
   s_zb_status = s_zb_net = s_zb_open = s_zb_log = nullptr;
   s_zb_rows.clear();
   s_zb_ieee.clear();
-  heading("Zigbee", "Zigbee-Geräte (Lampen, Steckdosen, Sensoren) direkt am Panel – über das Funkmodul ESP32-H2 im Steckplatz "
-                    "auf der Rückseite, ohne Zigbee2MQTT und ohne Broker.");
+  heading("Zigbee", "Zigbee-Geräte (Lampen, Steckdosen, Sensoren) direkt am Display – über das Funkmodul ESP32-H2 im "
+                    "Steckplatz auf der Rückseite. Home Assistant sieht sie über MQTT.");
   // Schalter wie bei den Bluetooth-Geraeten
   lv_obj_t *r = lv_obj_create(s_content);
   ui_plain(r);
@@ -2610,6 +1302,8 @@ static void build_zigbee() {
                          F_SMALL, C_TEXT2);
   lv_label_set_long_mode(h, LV_LABEL_LONG_WRAP);
   lv_obj_set_width(h, lv_pct(100));
+
+  zb_radio_section(in);
 
   auto devs = zbd_devices();
   subheading((std::string(tr("Geräte")) + " (" + std::to_string(devs.size()) + ")").c_str());
@@ -2667,6 +1361,7 @@ void ui_settings_tick_zigbee() {
   if (s_zb_status) lv_label_set_text(s_zb_status, zb_status_text(in).c_str());
   if (s_zb_net) lv_label_set_text(s_zb_net, zb_net_text(in).c_str());
   if (s_zb_open) lv_label_set_text(s_zb_open, zb_open_text(in).c_str());
+  if (s_zb_radio) lv_label_set_text(s_zb_radio, zb_radio_text(in).c_str());
   if (s_zb_log) lv_label_set_text(s_zb_log, zb_log_text().c_str());
   auto devs = zbd_devices();
   for (auto &r : s_zb_rows)
@@ -2675,491 +1370,8 @@ void ui_settings_tick_zigbee() {
 }
 #endif
 
-#if WITH_BMS
-static void build_bms(BmsCat cat);
-#endif
-static void build_gas() {
-#if SOC_VICTRON_EDITION
-  heading("Gas", "Füllstand per Bluetooth. Wähle, welche Geräte das Panel auswerten soll – was aus ist, "
-                 "wird nicht gesucht und belastet Funk und WLAN nicht.");
-#else
-  heading("Gas und Heizung", "Füllstand und Heizung per Bluetooth. Wähle, welche Geräte das Panel auswerten soll – was aus ist, "
-                             "wird nicht gesucht und belastet Funk und WLAN nicht.");
-#endif
-  proto_switch("Truma LevelControl", "Gasflaschen, bis zu vier", BLE_P_TRUMA);
-  proto_switch("Mopeka", "Gas- und Tanksensoren, bis zu vier", BLE_P_MOPEKA);
-  if (inetx_enabled()) proto_switch("Truma iNet X", "Heizung, Boiler und Klima über das Bedienteil", BLE_P_INETX);
-  Layout lay = layout_get();
-  if (ble_proto_on(BLE_P_TRUMA)) build_truma_lc(lay);
-  if (ble_proto_on(BLE_P_MOPEKA)) build_mopeka(lay);
-  build_heat();
-#if WITH_BMS
-  build_bms(BMS_CAT_HEAT);   // Dieselheizung und Kuehlbox (Bluetooth, Modul bms.cpp)
-#endif
-}
-
-void ui_settings_tick_gas() {
-  if (!s_scr || s_sec != SEC_GAS || ui_input_is_open()) return;
-  show_section(SEC_GAS);
-}
-
-void ui_settings_tick_mopeka() {
-  if (!s_scr || s_sec != SEC_GAS || ui_input_is_open() || !ble_proto_on(BLE_P_MOPEKA)) return;
-  if (mop_structure_sig() != s_mop_sig) {
-    show_section(SEC_GAS);
-    return;
-  }
-  auto list = mopeka_list();
-  for (size_t i = 0; i < list.size() && i < s_mop_vals.size(); i++) lv_label_set_text(s_mop_vals[i], mop_value(list[i]).c_str());
-}
-
-// ---------------------------------------------------------------- Nach dem Hinzufuegen: Kachel anbieten
-// Fragt (kurz nach dem Schliessen des Eingabefensters), ob die passende Kachel auf dem Hauptbildschirm angelegt werden
-// soll; "Ja" setzt sie auf den ersten freien Platz (wie "Fehlende ergaenzen", nur fuer dieses eine Geraet).
-struct TileOffer {
-  std::string key, name;
-};
-static void offer_tile_cb(lv_timer_t *t) {
-  TileOffer *o = (TileOffer *)t->user_data;
-  lv_timer_del(t);
-  std::string key = o->key, name = o->name;
-  delete o;
-  for (auto &p : layout_get().pages)
-    for (auto &tl : p.tiles)
-      if (tl.key == key) return;   // liegt schon auf dem Panel
-  ui_confirm("Kachel anlegen?", (std::string(tr("Soll „")) + name + tr("“ als Kachel auf den Hauptbildschirm?")).c_str(),
-             "Kachel anlegen", false, [key, name] {
-               ControlView v;
-               v.key = key;
-               v.name = name;
-               layout_auto_arrange({v}, true);
-               ui_toast("Kachel angelegt. Position und Größe änderst du im Editor.");
-             });
-}
-static void offer_tile(const std::string &key, const std::string &name) {
-  lv_timer_create(offer_tile_cb, 400, new TileOffer{key, name});
-}
-static std::string lower_mac(std::string s) {
-  for (auto &c : s) c = tolower((unsigned char)c);
-  return s;
-}
-
-// ---------------------------------------------------------------- Victron (Instant Readout)
-static std::vector<VictronFound> s_vic_found;
-
-// Aendert sich, wenn die Seite neu aufgebaut werden muss (Geraete, Suchergebnisse, Suche an/aus)
-static uint32_t vic_struct_sig() {
-  uint32_t h = victron_discovery_running() ? 7 : 3;
-  auto mix = [&h](uint32_t x) { h = h * 31 + x; };
-  for (auto &v : victron_list()) {
-    for (char c : v.mac) mix(c);
-    for (char c : v.name) mix(c);
-    mix(v.kind);
-  }
-  for (auto &f : victron_found()) {
-    for (char c : f.mac) mix(c);
-    mix(f.configured);
-    mix(f.name.size());
-  }
-  return h;
-}
-
-static void vic_row_cb(lv_event_t *e) {
-  size_t i = (size_t)(intptr_t)lv_event_get_user_data(e);
-  auto list = victron_list();
-  if (i < list.size()) ui_vic_open(list[i].key);
-}
-
-static void vic_found_cb(lv_event_t *e) {
-  size_t i = (size_t)(intptr_t)lv_event_get_user_data(e);
-  if (i >= s_vic_found.size()) return;
-  VictronFound f = s_vic_found[i];
-  if (f.configured) {
-    ui_toast("Dieses Gerät ist schon eingerichtet.");
-    return;
-  }
-  InputOptions o;
-  o.title = tr("Schlüssel für ") + (f.name.empty() ? std::string(victron_kind_text(victron_kind_of_record(f.record))) : f.name);
-  o.hint = "32 Zeichen aus VictronConnect: Einstellungen > Produktinfo > Instant Readout > Details anzeigen.";
-  o.max_len = 47;
-  o.on_ok = [f](const std::string &key, bool) {
-    std::string err = victron_add(f.mac, key, f.name);
-    ui_toast(err.empty() ? "Eingerichtet. Die Werte erscheinen in wenigen Sekunden." : err.c_str());
-    if (err.empty())
-      offer_tile(VICTRON_KEY_PREFIX + lower_mac(f.mac),
-                 f.name.empty() ? std::string(victron_kind_text(victron_kind_of_record(f.record))) : f.name);
-  };
-  ui_input_open(o);
-}
-
-static void vic_scan_cb(lv_event_t *) {
-  if (victron_list().size() >= VICTRON_MAX_DEVICES) {
-    ui_toast("Es sind schon sechs Victron-Geräte eingerichtet.");
-    return;
-  }
-  victron_discovery_start();
-  ui_toast("Suche läuft. Victron-Geräte erscheinen meist nach wenigen Sekunden.");
-  // Seite baut ui_settings_tick_victron neu auf (nicht hier: der Knopf wuerde im eigenen Ereignis geloescht)
-}
-
-// ---------------------------------------------------------------- Akkus mit BMS (Bluetooth)
-#if WITH_BMS
-static std::vector<BmsFound> s_bms_found;
-static std::vector<lv_obj_t *> s_bms_vals;
-static std::vector<std::string> s_bms_keys;   // Schluessel zu s_bms_vals (Akkus bzw. Power Stations)
-static bool is_ps(BmsModel m) { return bms_dev_of(m) == BMS_DEV_PSTATION; }
-static uint32_t s_bms_sig = 0;
-
-static uint32_t bms_struct_sig() {
-  uint32_t h = bms_discovery_running() ? 11 : 5;
-  auto mix = [&h](uint32_t x) { h = h * 31 + x; };
-  for (auto &b : bms_list()) {
-    for (char c : b.mac) mix(c);
-    for (char c : b.name) mix(c);
-  }
-  for (auto &f : bms_found()) {
-    for (char c : f.mac) mix(c);
-    mix(f.configured);
-  }
-  return h;
-}
-
-static std::string bms_summary(const BmsInfo &b) { return bms_value_text(b); }   // je Geraeteart (bms.cpp)
-
-static void bms_row_cb(lv_event_t *e) {
-  size_t i = (size_t)(intptr_t)lv_event_get_user_data(e);
-  if (i < s_bms_keys.size()) ui_vic_open(s_bms_keys[i]);
-}
-
-// Hinzufuegen: Name -> Kopplungs-PIN (leer = keine; Super B verlangt immer eine) -> bms_add -> Kachel anbieten
-struct BmsAdd {
-  BmsFound f;
-  std::string name;
-};
-static void bms_pin_ask_cb(lv_timer_t *tm) {
-  BmsAdd *a = (BmsAdd *)tm->user_data;
-  lv_timer_del(tm);
-  BmsFound f = a->f;
-  std::string name = a->name;
-  delete a;
-  InputOptions o;
-  o.title = "Kopplungs-PIN";
-  o.hint = f.model == BMS_SUPERB
-               ? "Super B verlangt beim Koppeln eine PIN – sie steht auf dem Akku bzw. in der Anleitung."
-               : "Nur nötig, wenn der Akku beim Koppeln eine PIN verlangt (steht auf dem Akku bzw. in der Anleitung). "
-                 "Meist leer lassen. Später änderbar: Akku antippen > PIN.";
-  o.numeric = true;
-  o.max_len = 32;   // Simarine-Schluessel; sonst kuerzt bms.cpp auf 6
-  o.on_ok = [f, name](const std::string &pin, bool) {
-    std::string err = bms_add(f.mac, f.addr_type, name, f.model, f.capacity_ah, f.cells);
-    if (err.empty() && !pin.empty()) bms_set_pin(f.mac, pin);
-    ui_toast(err.empty() ? (pin.empty() ? "Eingerichtet – das Panel verbindet sich gleich."
-                                        : "Eingerichtet – das Panel koppelt gleich mit PIN.")
-                         : err.c_str());
-    if (err.empty()) offer_tile(BMS_KEY_PREFIX + lower_mac(f.mac), name.empty() ? std::string(bms_model_text(f.model)) : name);
-  };
-  ui_input_open(o);
-}
-
-static void bms_found_cb(lv_event_t *e) {
-  size_t i = (size_t)(intptr_t)lv_event_get_user_data(e);
-  if (i >= s_bms_found.size()) return;
-  BmsFound f = s_bms_found[i];
-  if (f.configured) {
-    ui_toast("Dieses Gerät ist schon eingerichtet.");
-    return;
-  }
-  InputOptions o;
-  BmsCat cat = bms_cat_of(f.model);
-  o.title = cat == BMS_CAT_PS ? "Name der Power Station" : cat == BMS_CAT_SENSOR ? "Name des Sensors"
-          : cat == BMS_CAT_HEAT ? "Name des Geräts" : "Name des Akkus";
-  o.hint = cat == BMS_CAT_SENSOR ? "Zum Beispiel „Kühlschrank“ oder „Frischwasser“."
-         : cat == BMS_CAT_HEAT ? "Zum Beispiel „Standheizung“. Die App des Herstellers vorher schließen – das Gerät spricht nur mit einem Gerät."
-                               : "Zum Beispiel „Bordbatterie“. Die App des Herstellers vorher schließen – der Akku spricht nur mit einem Gerät.";
-  o.initial = f.name.empty() ? std::string(bms_model_text(f.model)) : f.name;
-  o.max_len = 32;
-  o.on_ok = [f](const std::string &t, bool) {
-    if (is_ps(f.model) || f.model == BMS_RUUVI || f.model == BMS_SWITCHBOT || f.model == BMS_BTHOME ||
-        f.model == BMS_HEATER || f.model == BMS_FRIDGE) {   // keine PIN-Frage (Heizung: Passkey 1234, bei Bedarf in den Einstellungen)
-      std::string err = bms_add(f.mac, f.addr_type, t, f.model, f.capacity_ah, f.cells);
-      ui_toast(err.empty() ? "Eingerichtet – das Panel verbindet sich gleich." : err.c_str());
-      if (err.empty()) offer_tile(BMS_KEY_PREFIX + lower_mac(f.mac), t.empty() ? std::string(bms_model_text(f.model)) : t);
-      return;
-    }
-    // zweiter Dialog erst nach dem Schliessen des ersten (Timer, wie offer_tile)
-    lv_timer_create(bms_pin_ask_cb, 300, new BmsAdd{f, t});
-  };
-  ui_input_open(o);
-}
-
-static void bms_scan_cb(lv_event_t *) {
-  if (bms_list().size() >= BMS_MAX) {
-    ui_toast("Kein Platz mehr – es sind schon so viele Bluetooth-Geräte eingerichtet, wie möglich sind.");
-    return;
-  }
-  bms_discovery_start();
-  ui_toast("Suche läuft (1 Minute). Die App des Herstellers vorher schließen.");
-}
-
-static void ef_uid_cb(lv_event_t *) {
-  InputOptions o;
-  o.title = "EcoFlow-Benutzer-ID";
-  o.hint = "Die Benutzer-ID des EcoFlow-Kontos, an das die Power Station gebunden ist. Bequemer: im Editor unter "
-           "„Power Stations“ mit E-Mail und Passwort anmelden – dann wird sie automatisch eingetragen. Leer = löschen.";
-  o.initial = "";
-  o.max_len = 32;
-  o.on_ok = [](const std::string &t, bool) {
-    bms_ef_set_uid(t);
-    ui_toast(t.empty() ? "Benutzer-ID gelöscht." : "Benutzer-ID gespeichert.");
-    show_section(SEC_PSTATION);
-  };
-  ui_input_open(o);
-}
-
-// Rubriken (gleiches Modul bms.cpp): Akkus inkl. Shunts und Renogy-Laderegler, Power Stations, Sensoren (eigene Seiten),
-// Dieselheizung/Kuehlbox (Teil der Seite Gas/Heizung)
-static void build_bms(BmsCat cat) {
-  bool ps = cat == BMS_CAT_PS;
-  if (ps)
-    heading("Power Stations", "Bluetti, Allpowers, Anker SOLIX und EcoFlow per Bluetooth – ungetestet. Die App des Herstellers "
-                              "vorher schließen; Anker: beim ersten Verbinden ggf. die Taste an der Power Station drücken. "
-                              "Antippen zeigt alle Werte; dort lassen sich AC- und DC-Ausgang ein- und ausschalten.");
-  else if (cat == BMS_CAT_SENSOR)
-    heading("Sensoren", "Bluetooth-Sensoren – ungetestet: Ruuvi, SwitchBot (Meter, Meter Plus, Outdoor), BTHome (Shelly BLU, "
-                        "Xiaomi mit pvvx-Firmware …), Simarine STRx und SuperSense-Tankmodul. Sie senden nur, das Panel hört zu. "
-                        "Verschlüsselte BTHome- und Simarine-Sensoren brauchen den Schlüssel (32 Zeichen) als PIN.");
-  else if (cat == BMS_CAT_HEAT)
-    subheading("Dieselheizung und Kühlbox");
-  else
-    heading("Akkus (BMS)", "Akkus mit eigenem Bluetooth-BMS. Die App des Herstellers vorher schließen – der Akku spricht "
-                           "nur mit einem Gerät. Das Panel liest nur Werte und schaltet am Akku nichts.");
-  if (cat == BMS_CAT_HEAT) {
-    lv_obj_t *h = ui_label(s_content, "China-Dieselheizungen (Vevor, Hcalory, HeaterCC/AirHeater) und Kompressor-Kühlboxen "
-                                      "(Alpicool, IceCube/Plug-in Festivals, Bodega, Brass Monkey) – ungetestet. Bedienen im "
-                                      "Fenster der Kachel.", F_SMALL, C_TEXT2);
-    lv_label_set_long_mode(h, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(h, lv_pct(100));
-  }
-  proto_switch(cat == BMS_CAT_BAT ? "Akkus auswerten" : "Bluetooth-Geräte auswerten",
-               cat == BMS_CAT_BAT ? "Super B, Power Quarry, Daly, JBD, JK, LiTime, Renogy (auch Laderegler, DC-DC-Lader, "
-                                    "Wechselrichter, Shunt), Eco-Worthy, ANT, Vatrer – nur lesen"
-                                  : "Ein Schalter für Akkus, Power Stations, Sensoren, Heizung und Kühlbox",
-               BLE_P_BMS);
-  s_bms_vals.clear();
-  s_bms_keys.clear();
-  if (!ble_proto_on(BLE_P_BMS)) {
-    s_bms_sig = 0;
-    return;
-  }
-  Layout lay = layout_get();
-  lv_obj_t *g = group();
-  for (auto &b : bms_list()) {
-    if (bms_cat_of(b.model) != cat) continue;
-    auto it = lay.names.find(b.key);
-    std::string label = it != lay.names.end() && !it->second.empty() ? it->second : b.name;
-    s_bms_vals.push_back(ui_row(g, label.c_str(), bms_summary(b).c_str(), bms_row_cb, (void *)(intptr_t)s_bms_keys.size()));
-    s_bms_keys.push_back(b.key);
-  }
-  if (s_bms_keys.empty())
-    ui_label(g, ps ? "Noch keine Power Station eingerichtet." : cat == BMS_CAT_SENSOR ? "Noch kein Sensor eingerichtet."
-                : cat == BMS_CAT_HEAT ? "Noch keine Heizung oder Kühlbox eingerichtet." : "Noch kein Akku eingerichtet.",
-             F_BODY, C_TEXT2);
-  if (ps && BMS_ECOFLOW_ON) {   // EcoFlow braucht die Benutzer-ID des Kontos
-    lv_obj_t *eg = group();
-    std::string v = bms_ef_uid_set() ? std::string(tr("gespeichert ")) + bms_ef_uid_hint() : std::string(tr("nicht eingetragen"));
-    ui_row(eg, "EcoFlow-Benutzer-ID", v.c_str(), ef_uid_cb, nullptr);
-  }
-  lv_obj_t *row = button_row();
-  bool running = bms_discovery_running();
-  ui_button(row, ICON_SEARCH,
-            running ? "Suche läuft …" : ps ? "Power Stations suchen" : cat == BMS_CAT_SENSOR ? "Sensoren suchen"
-                    : cat == BMS_CAT_HEAT ? "Heizung/Kühlbox suchen" : "Akkus suchen",
-            true, bms_scan_cb, nullptr);
-  s_bms_found.clear();
-  for (auto &f : bms_found())
-    if (bms_cat_of(f.model) == cat) s_bms_found.push_back(f);
-  if (running || !s_bms_found.empty()) {
-    subheading(running ? "Gefunden (Suche läuft …)" : "Gefunden");
-    lv_obj_t *fg = group();
-    if (s_bms_found.empty())
-      ui_label(fg, ps ? "Noch nichts gefunden. Power Station eingeschaltet, Bluetooth an, in der Nähe?"
-                   : cat == BMS_CAT_SENSOR ? "Noch nichts gefunden. Sensor in der Nähe? Manche senden nur alle paar Sekunden."
-                   : cat == BMS_CAT_HEAT ? "Noch nichts gefunden. Gerät eingeschaltet und in der Nähe? App des Herstellers geschlossen?"
-                                         : "Noch nichts gefunden. Akku eingeschaltet und in der Nähe?",
-               F_BODY, C_TEXT2);
-    for (size_t i = 0; i < s_bms_found.size(); i++) {
-      const BmsFound &f = s_bms_found[i];
-      std::string title = (f.name.empty() ? std::string(bms_model_text(f.model)) : f.name) + "  ·  " + bms_model_text(f.model);
-      const char *q = f.rssi > -65 ? "stark" : f.rssi > -80 ? "mittel" : "schwach";
-      char v[64];
-      snprintf(v, sizeof(v), "%s%s", f.configured ? tr("eingerichtet, ") : "", q);
-      ui_row(fg, title.c_str(), v, bms_found_cb, (void *)(intptr_t)i);
-    }
-  }
-  s_bms_sig = bms_struct_sig();
-}
-#endif
-
-// ---------------------------------------------------------------- Cerbo GX (MQTT)
-static uint32_t gx_struct_sig() {
-  return ((cerbo_configured() ? 5 : 3) * 31 + (cerbo_connected() ? 1 : 0)) * 2 + (gx_find_running() ? 1 : 0);
-}
-
-static void gx_find_cb(lv_event_t *) {
-  if (gx_find_start()) ui_toast("Suche den Cerbo GX im Netz … (bis etwa 20 Sekunden)");
-  else ui_toast(gx_find_running() ? "Suche läuft schon." : gx_find_status().c_str());
-}
-
-static void gx_host_cb(lv_event_t *) {
-  InputOptions o;
-  o.title = "Adresse des Cerbo GX";
-  o.hint = "IP-Adresse oder Name, z. B. 192.168.1.50. Leer = Cerbo GX aus. "
-           "Am GX: Einstellungen > Dienste > MQTT einschalten.";
-  o.initial = cerbo_config().host;
-  o.max_len = 64;
-  o.on_ok = [](const std::string &t, bool) {
-    CerboConfig c = cerbo_config();
-    c.host = t;
-    while (!c.host.empty() && c.host.back() == ' ') c.host.pop_back();
-    cerbo_set_config(c);
-    ui_toast(c.host.empty() ? "Cerbo GX ausgeschaltet." : "Gespeichert, verbinde …");
-    show_section(SEC_VICTRON);
-  };
-  ui_input_open(o);
-}
-
-static void gx_pass_cb(lv_event_t *) {
-  InputOptions o;
-  o.title = "Passwort des Cerbo GX";
-  o.hint = "Nur nötig, wenn am GX ein Passwort für das lokale Netz gesetzt ist. Leer = kein Passwort.";
-  o.password = true;
-  o.max_len = 64;
-  o.on_ok = [](const std::string &t, bool) {
-    CerboConfig c = cerbo_config();
-    c.pass = t;
-    cerbo_set_config(c);
-    ui_toast("Gespeichert, verbinde neu …");
-    show_section(SEC_VICTRON);
-  };
-  ui_input_open(o);
-}
-
-static void gx_row_cb(lv_event_t *e) {
-  size_t i = (size_t)(intptr_t)lv_event_get_user_data(e);
-  auto list = cerbo_list();
-  if (i < list.size()) ui_vic_open(list[i].key);
-}
-
-static void build_cerbo() {
-  subheading("Cerbo GX (MQTT)");
-  lv_obj_t *g = group();
-  CerboConfig c = cerbo_config();
-  ui_row(g, "Adresse", c.host.empty() ? "nicht gesetzt" : c.host.c_str(), gx_host_cb, nullptr);
-  {
-    std::string fs = gx_find_running() ? gx_find_status() : std::string("im Netz suchen und eintragen");
-    ui_row(g, "Automatisch suchen", fs.c_str(), gx_find_running() ? nullptr : gx_find_cb, nullptr);
-  }
-  if (!c.host.empty()) {
-    ui_row(g, "Passwort", c.pass.empty() ? "keins" : "••••••", gx_pass_cb, nullptr);
-    s_gx_vals.push_back(ui_row(g, "Status", cerbo_status().c_str(), nullptr, nullptr, false));
-    Layout lay = layout_get();
-    auto list = cerbo_list();
-    for (size_t i = 0; i < list.size(); i++)
-      s_gx_vals.push_back(ui_row(g, ui_vic_label(lay, list[i]).c_str(), ui_vic_summary(list[i]).c_str(), gx_row_cb, (void *)(intptr_t)i));
-  } else {
-    lv_obj_t *h = ui_label(g, "Solar, Netz, Ladegerät, Batterie und DC-System vom Cerbo GX (Venus OS). "
-                              "Am GX unter Einstellungen > Dienste > MQTT einschalten, dann „Automatisch suchen“ "
-                              "oder die IP-Adresse von Hand eintragen. "
-                              "Die Kacheln setzt du danach im Editor.", F_SMALL, C_TEXT2);
-    lv_label_set_long_mode(h, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(h, lv_pct(100));
-  }
-  s_gx_sig = gx_struct_sig();
-}
-
-static void build_victron() {
-  heading("Victron",
-          "SmartSolar, SmartShunt, BMV und Orion per Bluetooth („Instant Readout“). Das Panel hört nur mit – "
-          "VictronConnect und ein GX bleiben ungestört. Pro Gerät brauchst du den Schlüssel aus VictronConnect: "
-          "Einstellungen > Produktinfo > Instant Readout > Details anzeigen.");
-  if (cerbo_enabled()) {
-    build_cerbo();
-    subheading("Bluetooth (Instant Readout)");
-  }
-  proto_switch("Victron auswerten", "Aus = das Panel sucht und lauscht nicht nach Victron-Geräten", BLE_P_VICTRON);
-  if (!ble_proto_on(BLE_P_VICTRON)) {
-    s_vic_sig = 0;
-    return;
-  }
-  auto list = victron_list();
-  Layout lay = layout_get();
-  lv_obj_t *g = group();
-  if (list.empty()) ui_label(g, "Noch kein Victron-Gerät eingerichtet.", F_BODY, C_TEXT2);
-  for (size_t i = 0; i < list.size(); i++)
-    s_vic_vals.push_back(ui_row(g, ui_vic_label(lay, list[i]).c_str(), ui_vic_summary(list[i]).c_str(), vic_row_cb, (void *)(intptr_t)i));
-  lv_obj_t *row = button_row();
-  bool running = victron_discovery_running();
-  ui_button(row, ICON_SEARCH, running ? "Suche läuft …" : "Geräte suchen", true, vic_scan_cb, nullptr);
-
-  s_vic_found = victron_found();
-  if (running || !s_vic_found.empty()) {
-    subheading(running ? "Gefundene Geräte (Suche läuft …)" : "Gefundene Geräte");
-    lv_obj_t *fg = group();
-    if (s_vic_found.empty()) ui_label(fg, "Noch nichts gefunden. Ist Bluetooth am Gerät eingeschaltet?", F_BODY, C_TEXT2);
-    for (size_t i = 0; i < s_vic_found.size(); i++) {
-      const VictronFound &f = s_vic_found[i];
-      std::string title = f.name.empty() ? std::string(victron_kind_text(victron_kind_of_record(f.record))) + " " + f.mac : f.name;
-      const char *q = f.rssi > -65 ? "stark" : f.rssi > -80 ? "mittel" : "schwach";
-      char v[64];
-      snprintf(v, sizeof(v), "%s%s", f.configured ? tr("eingerichtet, ") : "", q);
-      ui_row(fg, title.c_str(), v, vic_found_cb, (void *)(intptr_t)i);
-    }
-  }
-  s_vic_sig = vic_struct_sig();
-}
-
-void ui_settings_tick_victron() {
-  if (!s_scr || ui_input_is_open()) return;
-#if WITH_BMS
-  // eigene Abschnitte "Akkus (BMS)", "Power Stations", "Sensoren"; Heizung/Kuehlbox stehen unter Gas/Heizung
-  if (s_sec == SEC_BMS || s_sec == SEC_PSTATION || s_sec == SEC_SENSOR || s_sec == SEC_GAS) {
-    if (!ble_proto_on(BLE_P_BMS)) return;
-    if (bms_struct_sig() != s_bms_sig) {
-      show_section(s_sec);
-      return;
-    }
-    for (size_t i = 0; i < s_bms_keys.size() && i < s_bms_vals.size(); i++) {
-      BmsInfo b;
-      if (bms_get(s_bms_keys[i], b)) lv_label_set_text(s_bms_vals[i], bms_summary(b).c_str());
-    }
-    return;
-  }
-#endif
-  if (s_sec != SEC_VICTRON) return;
-  if (cerbo_enabled()) {
-    if (gx_struct_sig() != s_gx_sig) {
-      show_section(SEC_VICTRON);
-      return;
-    }
-    if (!s_gx_vals.empty()) {
-      lv_label_set_text(s_gx_vals[0], cerbo_status().c_str());
-      auto gl = cerbo_list();
-      for (size_t i = 0; i < gl.size() && i + 1 < s_gx_vals.size(); i++) lv_label_set_text(s_gx_vals[i + 1], ui_vic_summary(gl[i]).c_str());
-    }
-  }
-
-  if (!ble_proto_on(BLE_P_VICTRON)) return;
-  if (vic_struct_sig() != s_vic_sig) {
-    show_section(SEC_VICTRON);
-    return;
-  }
-  auto list = victron_list();
-  for (size_t i = 0; i < list.size() && i < s_vic_vals.size(); i++)
-    lv_label_set_text(s_vic_vals[i], ui_vic_summary(list[i]).c_str());
-}
-
 // ---------------------------------------------------------------- Info
-static const char *INFO_TITLES[] = {"Firmware", "IP-Adresse", "WLAN-Signal", SOC_VICTRON_EDITION ? "" : "Zigbee2MQTT", "Geräteliste",
+static const char *INFO_TITLES[] = {"Firmware", "IP-Adresse", "WLAN-Signal", "MQTT", "Geräteliste",
                                     "Touch", "Akku", "Freier Speicher", "Laufzeit", "Panel-WLAN"};
 static const int INFO_N = 10;
 
@@ -3324,11 +1536,7 @@ static void build_info() {
   }
   info_fill();
   // Projekt und Unterstuetzung (Edition: nur das oeffentliche Beta-Repo)
-#if SOC_VICTRON_EDITION
-  const char *git = "github.com/cyclemat/simply-open-camper-victron-beta";
-#else
-  const char *git = "github.com/cyclemat/simple-open-camper";
-#endif
+  const char *git = "github.com/cyclemat/open-simple-ha-display";
   lv_obj_t *pg = group();
   ui_row(pg, "Projekt auf GitHub", git, nullptr, nullptr, false);
   subheading("Unterstütze das Projekt");
@@ -3345,195 +1553,6 @@ static void build_info() {
   (lv_label_set_text)(pp, "paypal.me/cyclemat");
 }
 
-
-// ---------------------------------------------------------------- Shelly per Bluetooth (Gen2+, Beta)
-#if WITH_SHELLY_BLE
-static std::vector<ShbFound> s_shb_found;
-static std::vector<ShbInfo> s_shb_list;
-static uint32_t s_shb_sig = 0;
-
-static void shb_rebuild(void *) {
-  if (!s_scr || s_sec != SEC_SHELLY_BT || ui_input_is_open()) return;
-  lv_coord_t y = lv_obj_get_scroll_y(s_content);
-  show_section(SEC_SHELLY_BT);
-  lv_obj_update_layout(s_content);
-  lv_obj_scroll_to_y(s_content, y, LV_ANIM_OFF);
-}
-
-static void shb_on_cb(lv_event_t *e) {
-  shb_set_enabled(lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED));
-  lv_async_call(shb_rebuild, nullptr);
-}
-
-static void shb_search_cb(lv_event_t *) {
-  shb_search(120000);
-  ui_toast("Suche läuft (2 Minuten). Bluetooth muss am Shelly an sein (Shelly-App > Einstellungen > Bluetooth).");
-  lv_async_call(shb_rebuild, nullptr);
-}
-
-static void shb_tiles_cb(lv_event_t *) {
-  std::vector<ControlView> all, add;
-  shb_all(all);
-  for (auto &v : all) add.push_back(v);
-  if (add.empty()) {
-    ui_toast("Noch keine Kanäle – die erste Verbindung zum Shelly steht noch aus.");
-    return;
-  }
-  layout_auto_arrange(add, true);
-  ui_toast("Kacheln angelegt.");
-}
-
-struct ShbAdd {
-  ShbFound f;
-  std::string name;
-};
-static void shb_pw_ask_cb(lv_timer_t *tm) {
-  ShbAdd *a = (ShbAdd *)tm->user_data;
-  lv_timer_del(tm);
-  ShbFound f = a->f;
-  std::string name = a->name;
-  delete a;
-  InputOptions o;
-  o.title = "Passwort des Shelly";
-  o.hint = "Nur nötig, wenn am Shelly ein Passwort gesetzt ist (Shelly-App > Einstellungen > Authentifizierung). "
-           "Meist leer lassen. Später änderbar: Shelly antippen.";
-  o.password = true;
-  o.max_len = 64;
-  o.on_ok = [f, name](const std::string &pw, bool) {
-    std::string err = shb_add(f.mac, f.type, name, pw);
-    ui_toast(err.empty() ? "Eingerichtet – das Panel verbindet sich gleich. Danach „Kacheln anlegen“." : err.c_str());
-    lv_async_call(shb_rebuild, nullptr);
-  };
-  ui_input_open(o);
-}
-
-static void shb_found_cb(lv_event_t *e) {
-  size_t i = (size_t)(intptr_t)lv_event_get_user_data(e);
-  if (i >= s_shb_found.size()) return;
-  ShbFound f = s_shb_found[i];
-  if (f.configured) {
-    ui_toast("Dieser Shelly ist schon eingerichtet.");
-    return;
-  }
-  InputOptions o;
-  o.title = "Name des Shelly";
-  o.hint = "Zum Beispiel „Außenlicht“ oder „Wasserpumpe“.";
-  o.initial = f.name;
-  o.max_len = 32;
-  o.on_ok = [f](const std::string &t, bool) { lv_timer_create(shb_pw_ask_cb, 300, new ShbAdd{f, t}); };
-  ui_input_open(o);
-}
-
-// Shelly antippen: umbenennen; Haken = entfernen
-static void shb_dev_cb(lv_event_t *e) {
-  size_t i = (size_t)(intptr_t)lv_event_get_user_data(e);
-  if (i >= s_shb_list.size()) return;
-  ShbInfo x = s_shb_list[i];
-  InputOptions o;
-  o.title = "Shelly umbenennen";
-  o.initial = x.name;
-  o.max_len = 32;
-  o.check_label = "Diesen Shelly entfernen";
-  o.on_ok = [x](const std::string &t, bool remove) {
-    if (remove) shb_remove(x.mac);
-    else shb_rename(x.mac, t);
-    ui_toast(remove ? "Entfernt." : "Gespeichert.");
-    lv_async_call(shb_rebuild, nullptr);
-  };
-  ui_input_open(o);
-}
-
-static void shb_pw_cb(lv_event_t *e) {
-  size_t i = (size_t)(intptr_t)lv_event_get_user_data(e);
-  if (i >= s_shb_list.size()) return;
-  std::string mac = s_shb_list[i].mac;
-  InputOptions o;
-  o.title = "Passwort des Shelly";
-  o.hint = "Wie in der Shelly-App unter Authentifizierung. Leer = kein Passwort.";
-  o.password = true;
-  o.max_len = 64;
-  o.on_ok = [mac](const std::string &pw, bool) {
-    shb_set_password(mac, pw);
-    ui_toast("Gespeichert – das Panel meldet sich gleich neu an.");
-    lv_async_call(shb_rebuild, nullptr);
-  };
-  ui_input_open(o);
-}
-
-static std::string shb_ch_text(const ShbInfo &x) {
-  if (!x.online) return x.status.empty() ? std::string(tr("noch nicht verbunden")) : x.status;
-  std::string r;
-  for (auto &c : x.ch) {
-    if (!r.empty()) r += "  ·  ";
-    if (x.ch.size() > 1) r += std::to_string(atoi(c.comp.c_str() + c.comp.find(':') + 1) + 1) + ": ";
-    r += tr(c.on ? "An" : "Aus");
-    if (c.bri >= 0 && c.on) r += " " + std::to_string(c.bri) + " %";
-    if (!isnan(c.power)) {
-      char b[16];
-      snprintf(b, sizeof(b), " %.0f W", c.power);
-      r += b;
-    }
-  }
-  return r.empty() ? std::string(tr("keine Kanäle")) : r;
-}
-
-static void build_shb() {
-  heading("Shelly per Bluetooth (Beta)",
-          "Shelly Gen2, Gen3 und Gen4 (Plus, Pro, Mini …) ohne WLAN schalten – das Panel verbindet sich kurz per "
-          "Bluetooth (Stand alle 30 s, Schalten sofort, dauert 1–2 s). Gen1 hat kein Bluetooth: dafür Shelly über MQTT.");
-  {
-    lv_obj_t *r = lv_obj_create(s_content);
-    ui_plain(r);
-    lv_obj_set_size(r, lv_pct(100), 56);
-    lv_obj_t *t = ui_label(r, "Shellys per Bluetooth", F_BODY, C_TEXT);
-    lv_obj_align(t, LV_ALIGN_LEFT_MID, 4, 0);
-    lv_obj_t *sw = lv_switch_create(r);
-    lv_obj_set_size(sw, 64, 34);
-    lv_obj_set_style_bg_color(sw, C_AMBER, (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
-    if (shb_enabled()) lv_obj_add_state(sw, LV_STATE_CHECKED);
-    lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -4, 0);
-    lv_obj_add_event_cb(sw, shb_on_cb, LV_EVENT_VALUE_CHANGED, nullptr);
-  }
-  s_shb_sig = shb_version() * 2 + shb_searching();
-  if (!shb_enabled()) return;
-  lv_obj_t *row = button_row();
-  ui_button(row, ICON_SEARCH, shb_searching() ? "Suche läuft …" : "Shellys suchen", !shb_searching(), shb_search_cb, nullptr);
-  ui_button(row, ICON_PLUS, "Kacheln anlegen", false, shb_tiles_cb, nullptr);
-  s_shb_list = shb_list();
-  if (!s_shb_list.empty()) {
-    subheading("Eingerichtet");
-    lv_obj_t *g = group();
-    for (size_t i = 0; i < s_shb_list.size(); i++) {
-      auto &x = s_shb_list[i];
-      std::string title = x.name.empty() ? x.mac : x.name;
-      if (!x.model.empty()) title += "  (" + x.model + ")";
-      ui_row(g, title.c_str(), shb_ch_text(x).c_str(), shb_dev_cb, (void *)(intptr_t)i);
-      ui_row(g, "Passwort", x.has_pw ? "gesetzt – antippen zum Ändern" : x.auth ? "VERLANGT – antippen zum Eintragen" : "keins",
-             shb_pw_cb, (void *)(intptr_t)i);
-    }
-  }
-  s_shb_found = shb_found();
-  if (shb_searching() || !s_shb_found.empty()) {
-    subheading(shb_searching() ? "Gefundene Shellys (Suche läuft)" : "Gefundene Shellys");
-    lv_obj_t *g = group();
-    if (s_shb_found.empty()) ui_label(g, "Noch keiner gefunden … Shelly in der Nähe und Bluetooth an?", F_SMALL, C_TEXT2);
-    for (size_t i = 0; i < s_shb_found.size(); i++) {
-      auto &f = s_shb_found[i];
-      char v[48];
-      snprintf(v, sizeof(v), "%d dBm%s", f.rssi, f.configured ? tr(" · schon eingerichtet") : "");
-      ui_row(g, (f.name.empty() ? f.mac : f.name).c_str(), v, shb_found_cb, (void *)(intptr_t)i);
-    }
-  }
-}
-
-static void ui_settings_tick_shb() {
-  if (!s_scr || s_sec != SEC_SHELLY_BT || ui_input_is_open()) return;
-  if (shb_version() * 2 + shb_searching() != s_shb_sig) lv_async_call(shb_rebuild, nullptr);
-}
-#else
-static void build_shb() {}
-static void ui_settings_tick_shb() {}
-#endif
 
 // ---------------------------------------------------------------- Sicherung (SD-Karte)
 static std::vector<BackupInfo> s_bk;
@@ -3609,7 +1628,7 @@ static void bk_delete_cb(lv_event_t *e) {
 
 static void build_backup() {
   heading("Sicherung",
-          "Sichert Layout, Namen, alle Einstellungen, Gasflaschen, Victron-Geräte, Logo und Hintergründe auf die "
+          "Sichert Layout, Namen, Einstellungen, Logo und Hintergründe auf die "
           "microSD-Karte. Achtung: WLAN- und MQTT-Passwörter stehen dort lesbar.");
   lv_obj_t *g = group();
   if (!sd_ok()) {
@@ -3646,84 +1665,288 @@ static void build_backup() {
   }
 }
 
-// ---------------------------------------------------------------- Regeln
-#if WITH_RULES
-// Nur Liste mit Ein/Aus und "Jetzt ausfuehren" – bearbeitet wird im Web-Editor (Blockly, Reiter "Regeln")
-static std::vector<lv_obj_t *> s_rule_st, s_rule_sw;
-static int s_rule_n = -1;
-static void rule_sw_cb(lv_event_t *e) {
-  lv_obj_t *sw = lv_event_get_target(e);
-  rules_set_enabled((int)(intptr_t)lv_event_get_user_data(e), lv_obj_has_state(sw, LV_STATE_CHECKED));
+// ---------------------------------------------------------------- Home Assistant, Sprachassistent, ESPHome, Ton
+// Dieselben Einstellungen wie im Editor (Reiter "Home Assistant" und "Ton"); gespeichert wird sofort.
+static void page_rebuild(void *) {
+  if (s_scr) show_section(s_sec);
 }
-static void rule_run_cb(lv_event_t *e) {
-  int i = (int)(intptr_t)lv_event_get_user_data(e);
-  rules_run(i);
-  app_toast(tr("Regel „%s“ ausgeführt"), rules_name(i).c_str());
+
+static lv_obj_t *switch_row(const char *title, bool on, lv_event_cb_t cb) {
+  lv_obj_t *r = lv_obj_create(s_content);
+  ui_plain(r);
+  lv_obj_set_size(r, lv_pct(100), 64);
+  lv_obj_t *t = ui_label(r, title, F_BODY, C_TEXT);
+  lv_obj_align(t, LV_ALIGN_LEFT_MID, 4, 0);
+  lv_obj_t *sw = lv_switch_create(r);
+  lv_obj_set_size(sw, 64, 34);
+  lv_obj_set_style_bg_color(sw, C_AMBER, (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
+  if (on) lv_obj_add_state(sw, LV_STATE_CHECKED);
+  lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -4, 0);
+  lv_obj_add_event_cb(sw, cb, LV_EVENT_VALUE_CHANGED, nullptr);
+  return sw;
 }
-static void build_rules() {
-  s_rule_st.clear();
-  s_rule_sw.clear();
-  s_rule_n = rules_count();
-  heading("Regeln", "Automatisch schalten: wenn etwas passiert (Taster, Bewegungsmelder, Gerät, Uhrzeit), und falls eine "
-                    "Bedingung stimmt, dann Aktionen ausführen. Angelegt und bearbeitet werden Regeln im Web-Editor "
-                    "(Einstellungen > Regeln) mit Bausteinen.");
-  if (s_rule_n == 0) {
-    ui_label(s_content, "Noch keine Regel angelegt.", F_SMALL, C_TEXT2);
-    return;
-  }
-  for (int i = 0; i < s_rule_n; i++) {
-    lv_obj_t *r = lv_obj_create(s_content);
-    ui_plain(r);
-    lv_obj_set_size(r, lv_pct(100), 64);
-    lv_obj_set_style_border_side(r, LV_BORDER_SIDE_BOTTOM, 0);
-    lv_obj_set_style_border_width(r, 1, 0);
-    lv_obj_set_style_border_color(r, C_LINE, 0);
-    lv_obj_t *n = ui_label(r, rules_name(i).c_str(), F_BODY, C_TEXT);
-    lv_label_set_long_mode(n, LV_LABEL_LONG_DOT);
-    lv_obj_set_width(n, LV_HOR_RES - 260 - 64 - 160);
-    lv_obj_align(n, LV_ALIGN_TOP_LEFT, 8, 8);
-    lv_obj_t *st = ui_label(r, rules_status(i).c_str(), F_SMALL, C_TEXT2);
-    lv_obj_align(st, LV_ALIGN_TOP_LEFT, 8, 36);
-    s_rule_st.push_back(st);
-    lv_obj_t *run = ui_icon_button(r, ICON_RIGHT, rule_run_cb, (void *)(intptr_t)i, 48);
-    lv_obj_align(run, LV_ALIGN_RIGHT_MID, -84, 0);
-    lv_obj_t *sw = lv_switch_create(r);
-    lv_obj_set_size(sw, 64, 34);
-    lv_obj_set_style_bg_color(sw, C_AMBER, (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
-    if (rules_enabled(i)) lv_obj_add_state(sw, LV_STATE_CHECKED);
-    lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -4, 0);
-    lv_obj_add_event_cb(sw, rule_sw_cb, LV_EVENT_VALUE_CHANGED, (void *)(intptr_t)i);
-    s_rule_sw.push_back(sw);
-  }
-  lv_obj_t *h = ui_label(s_content, "Pfeil: Regel sofort ausführen (ohne Auslöser und Bedingung). Schalter: Regel an/aus.",
-                         F_SMALL, C_TEXT2);
+
+static lv_obj_t *hint_text(const char *text) {
+  lv_obj_t *h = ui_label(s_content, text, F_SMALL, C_TEXT2);
   lv_label_set_long_mode(h, LV_LABEL_LONG_WRAP);
   lv_obj_set_width(h, lv_pct(100));
+  return h;
 }
-static void ui_settings_tick_rules() {
-  if (!s_scr || s_sec != SEC_RULES) return;
-  if (rules_count() != s_rule_n) {   // im Web-Editor gespeichert
-    show_section(SEC_RULES);
-    return;
+
+static bool sw_on(lv_event_t *e) { return lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED); }
+
+static std::string ha_status_text() {
+  HaInfo in = ha_info();
+  std::string s = in.status.empty() ? "–" : in.status;
+  if (in.connected && !in.version.empty()) s += " · Home Assistant " + in.version;
+  return s;
+}
+
+static void ha_on_cb(lv_event_t *e) {
+  HaCfg c = ha_cfg();
+  c.on = sw_on(e);
+  ha_set_cfg(c);
+  lv_async_call(page_rebuild, nullptr);
+}
+
+static void ha_url_cb(lv_event_t *) {
+  InputOptions o;
+  o.title = "Adresse von Home Assistant";
+  o.hint = "z. B. http://192.168.1.10:8123 oder homeassistant.local";
+  o.initial = ha_cfg().url;
+  o.max_len = 200;
+  o.on_ok = [](const std::string &t, bool) {
+    HaCfg c = ha_cfg();
+    String v = t.c_str();
+    v.trim();
+    c.url = v.c_str();
+    ha_set_cfg(c);
+    lv_async_call(page_rebuild, nullptr);
+  };
+  ui_input_open(o);
+}
+
+static void ha_token_cb(lv_event_t *) {
+  InputOptions o;
+  o.title = "Zugangs-Token";
+  o.hint = "Langlebiges Zugangs-Token aus Home Assistant (dein Name unten links → Sicherheit). Das Token ist sehr lang – "
+           "bequemer fügst du es im Editor im Browser ein. Leer lassen = unverändert.";
+  o.password = true;
+  o.max_len = 1200;
+  o.on_ok = [](const std::string &t, bool) {
+    String v = t.c_str();
+    v.trim();
+    if (v.isEmpty()) return;
+    HaCfg c = ha_cfg();
+    c.token = v.c_str();
+    ha_set_cfg(c);
+    lv_async_call(page_rebuild, nullptr);
+  };
+  ui_input_open(o);
+}
+
+static void ha_forget_cb(lv_event_t *) {
+  ui_confirm("Token löschen?", "Das Display trennt die Verbindung zu Home Assistant.", "Löschen", true, [] {
+    HaCfg c = ha_cfg();
+    c.token.clear();
+    c.on = false;
+    ha_set_cfg(c);
+    lv_async_call(page_rebuild, nullptr);
+  });
+}
+
+#if WITH_VOICE
+static const char *VC_STATE_TXT[] = {"aus", "bereit", "hört zu", "denkt nach", "antwortet", "Fehler"};
+
+static std::string vc_status_text() {
+  VoiceInfo in = voice_info();
+  std::string s = tr(VC_STATE_TXT[in.state <= VOICE_ERROR ? in.state : 0]);
+  if (!in.status.empty()) s += " · " + in.status;
+  char b[32];
+  snprintf(b, sizeof(b), " · %s %d\xE2\x80\xAF%%", tr("Pegel"), in.level);
+  return s + b;
+}
+
+static void vc_on_cb(lv_event_t *e) {
+  VoiceCfg c = voice_cfg();
+  c.on = sw_on(e);
+  voice_set_cfg(c);
+  lv_async_call(page_rebuild, nullptr);
+}
+static void vc_speak_cb(lv_event_t *e) {
+  VoiceCfg c = voice_cfg();
+  c.speak = sw_on(e);
+  voice_set_cfg(c);
+}
+static void vc_via_cb(lv_event_t *e) {
+  VoiceCfg c = voice_cfg();
+  c.via = lv_dropdown_get_selected(lv_event_get_target(e)) ? VOICE_VIA_ESPHOME : VOICE_VIA_TOKEN;
+  voice_set_cfg(c);
+#if WITH_ESPH
+  esph_refresh();
+#endif
+}
+static void vc_wake_cb(lv_event_t *e) {
+  VoiceCfg c = voice_cfg();
+  c.wake = lv_dropdown_get_selected(lv_event_get_target(e)) ? VOICE_WAKE_HA : VOICE_WAKE_DEVICE;
+  voice_set_cfg(c);
+  lv_async_call(page_rebuild, nullptr);
+}
+static void vc_word_cb(lv_event_t *e) {
+  VoiceCfg c = voice_cfg();
+  c.word = lv_dropdown_get_selected(lv_event_get_target(e));
+  voice_set_cfg(c);
+}
+static void vc_gain_cb(lv_event_t *e) {
+  int v = lv_slider_get_value(lv_event_get_target(e));
+  if (s_vc_gain_val) lv_label_set_text_fmt(s_vc_gain_val, "%d", v);
+  if (lv_event_get_code(e) != LV_EVENT_RELEASED) return;
+  VoiceCfg c = voice_cfg();
+  c.gain = v;
+  voice_set_cfg(c);
+}
+static void vc_strict_text(int v) {
+  if (!s_vc_strict_val) return;
+  if (v) lv_label_set_text_fmt(s_vc_strict_val, "%d", v);
+  else lv_label_set_text(s_vc_strict_val, tr("Standard"));
+}
+static void vc_strict_cb(lv_event_t *e) {
+  int v = lv_slider_get_value(lv_event_get_target(e));
+  vc_strict_text(v);
+  if (lv_event_get_code(e) != LV_EVENT_RELEASED) return;
+  VoiceCfg c = voice_cfg();
+  c.strict = v;
+  voice_set_cfg(c);
+}
+static void vc_go_cb(lv_event_t *) { voice_trigger(); }
+
+static void voice_section() {
+  VoiceCfg c = voice_cfg();
+  subheading("Sprachassistent (Beta)");
+  switch_row("Sprachassistent von Home Assistant verwenden", c.on, vc_on_cb);
+  hint_text("Das Display hört über sein Mikrofon zu und schickt deine Frage an den Assistenten von Home Assistant. "
+            "Dort müssen Spracherkennung und – für die gesprochene Antwort – Sprachausgabe eingerichtet sein.");
+  if (!c.on) return;
+  dropdown_row("Weg zu Home Assistant", "Über das Zugangs-Token\nAls ESPHome-Sprach-Satellit", c.via ? 1 : 0, vc_via_cb);
+  dropdown_row("Aufweckwort", "Am Display\nAus Home Assistant", c.wake ? 1 : 0, vc_wake_cb);
+  if (c.wake == VOICE_WAKE_DEVICE && voice_word_count() > 0) {
+    std::string words;
+    for (int i = 0; i < voice_word_count(); i++) words += std::string(i ? "\n" : "") + voice_word_name(i);
+    dropdown_row("Wort am Display", words.c_str(), c.word < voice_word_count() ? c.word : 0, vc_word_cb);
+  } else if (c.wake == VOICE_WAKE_HA) {
+    hint_text("Das Display sendet dafür laufend den Mikrofon-Ton an Home Assistant (braucht dort openWakeWord).");
   }
-  for (size_t i = 0; i < s_rule_st.size(); i++) lv_label_set_text(s_rule_st[i], rules_status((int)i).c_str());
-  for (size_t i = 0; i < s_rule_sw.size(); i++) {   // eine Regel kann eine andere umschalten
-    bool on = rules_enabled((int)i);
-    if (on != lv_obj_has_state(s_rule_sw[i], LV_STATE_CHECKED)) {
-      if (on) lv_obj_add_state(s_rule_sw[i], LV_STATE_CHECKED);
-      else lv_obj_clear_state(s_rule_sw[i], LV_STATE_CHECKED);
-    }
+  slider_block("Mikrofon-Verstärkung", &s_vc_gain_val, 1, 30, c.gain, vc_gain_cb);
+  lv_label_set_text_fmt(s_vc_gain_val, "%d", c.gain);
+  hint_text("Beim normalen Sprechen sollte der Pegel etwa 30–70 % zeigen. Bleibt er bei 100 %, ist die Verstärkung zu hoch.");
+  if (c.wake == VOICE_WAKE_DEVICE) {
+    slider_block("Aufweckwort – Strenge", &s_vc_strict_val, 0, 5, c.strict, vc_strict_cb);
+    vc_strict_text(c.strict);
+    hint_text("Springt der Assistent von selbst an (Fernseher, Gespräche), höher stellen. Reagiert er auf das Wort nicht "
+              "mehr, niedriger.");
   }
+  switch_row("Antwort vorlesen", c.speak, vc_speak_cb);
+  lv_obj_t *g = group();
+  s_vc_status = ui_row(g, "Stand", vc_status_text().c_str(), nullptr, nullptr, false);
+  lv_obj_t *row = button_row();
+  ui_button(row, ICON_BROADCAST, "Jetzt zuhören", false, vc_go_cb, nullptr);
+}
+#endif
+
+#if WITH_ESPH
+static std::string es_status_text() {
+  EsphInfo in = esph_info();
+  std::string s = in.status.empty() ? "–" : in.status;
+  if (in.connected && !in.client.empty()) s += " · " + in.client;
+  return s;
+}
+static void es_on_cb(lv_event_t *e) {
+  esph_set_enabled(sw_on(e));
+  lv_async_call(page_rebuild, nullptr);
+}
+static void esph_section() {
+  subheading("ESPHome-Schnittstelle (Beta)");
+  switch_row("Als ESPHome-Gerät in Home Assistant erscheinen", esph_enabled(), es_on_cb);
+  hint_text("Das Display taucht dann in Home Assistant unter Geräte & Dienste als ESPHome-Gerät auf (Port 6053, ohne "
+            "Schlüssel) und bringt einen Media Player für Musik und Ansagen mit – und den Sprach-Satelliten, wenn der "
+            "Sprachassistent oben auf „ESPHome“ steht.");
+  if (!esph_enabled()) return;
+  lv_obj_t *g = group();
+  s_es_status = ui_row(g, "Stand", es_status_text().c_str(), nullptr, nullptr, false);
+}
+#endif
+
+static void build_ha() {
+  heading("Home Assistant", "Das Display holt sich die Geräte direkt aus Home Assistant – ohne Integration. Du brauchst "
+                            "die Adresse von Home Assistant und ein langlebiges Zugangs-Token. Die Kacheln legst du im "
+                            "Editor im Browser an.");
+  HaCfg c = ha_cfg();
+  switch_row("Mit Home Assistant verbinden", c.on, ha_on_cb);
+  lv_obj_t *g = group();
+  ui_row(g, "Adresse von Home Assistant", c.url.empty() ? "nicht gesetzt" : c.url.c_str(), ha_url_cb, nullptr);
+  ui_row(g, "Zugangs-Token", c.token.empty() ? "fehlt" : "gespeichert", ha_token_cb, nullptr);
+  s_ha_status = ui_row(g, "Stand", ha_status_text().c_str(), nullptr, nullptr, false);
+  if (!c.token.empty()) {
+    lv_obj_t *row = button_row();
+    ui_button(row, ICON_CLOSE, "Token löschen", false, ha_forget_cb, nullptr);
+  }
+#if WITH_VOICE
+  voice_section();
+#endif
+#if WITH_ESPH
+  esph_section();
+#endif
+}
+
+#if WITH_AUDIO
+static void aud_on_cb(lv_event_t *e) {
+  AudioCfg c = audio_cfg();
+  c.on = sw_on(e);
+  audio_set_cfg(c);
+  lv_async_call(page_rebuild, nullptr);
+}
+static void aud_vol_cb(lv_event_t *e) {
+  int v = lv_slider_get_value(lv_event_get_target(e)) * 5;
+  if (s_aud_vol_val) lv_label_set_text_fmt(s_aud_vol_val, "%d\xE2\x80\xAF%%", v);
+  if (lv_event_get_code(e) != LV_EVENT_RELEASED) return;
+  AudioCfg c = audio_cfg();
+  c.vol = v;
+  audio_set_cfg(c);
+}
+static void aud_alert_cb(lv_event_t *e) {
+  int v = lv_slider_get_value(lv_event_get_target(e)) * 5;
+  if (s_aud_alert_val) lv_label_set_text_fmt(s_aud_alert_val, "%d\xE2\x80\xAF%%", v);
+  if (lv_event_get_code(e) != LV_EVENT_RELEASED) return;
+  AudioCfg c = audio_cfg();
+  c.alert_vol = v;
+  audio_set_cfg(c);
+}
+static void aud_tone_cb(lv_event_t *e) { audio_tone((AudioTone)(intptr_t)lv_event_get_user_data(e)); }
+static void aud_stop_cb(lv_event_t *) { audio_stop(); }
+
+static void build_audio() {
+  heading("Ton", "Das Display spielt Töne und Ansagen über den Lautsprecher-Anschluss. Home Assistant spielt sie über die "
+                 "Benachrichtigung „Ton“ dieses Displays ab (dafür muss MQTT eingerichtet sein) oder über den Media "
+                 "Player der ESPHome-Schnittstelle. Beta – noch nicht mit Lautsprecher getestet.");
+  AudioCfg c = audio_cfg();
+  switch_row("Ton einschalten", c.on, aud_on_cb);
+  if (!c.on) return;
+  slider_block("Lautstärke Musik", &s_aud_vol_val, 0, 20, c.vol / 5, aud_vol_cb);
+  lv_label_set_text_fmt(s_aud_vol_val, "%d\xE2\x80\xAF%%", c.vol / 5 * 5);
+  slider_block("Lautstärke Hinweistöne", &s_aud_alert_val, 0, 20, c.alert_vol / 5, aud_alert_cb);
+  lv_label_set_text_fmt(s_aud_alert_val, "%d\xE2\x80\xAF%%", c.alert_vol / 5 * 5);
+  subheading("Hinweistöne");
+  lv_obj_t *row = button_row();
+  ui_button(row, ICON_SPEAKER, "Gong", false, aud_tone_cb, (void *)(intptr_t)AUDIO_TONE_GONG);
+  ui_button(row, ICON_SPEAKER, "Piepton", false, aud_tone_cb, (void *)(intptr_t)AUDIO_TONE_BEEP);
+  ui_button(row, ICON_SIREN, "Alarm", false, aud_tone_cb, (void *)(intptr_t)AUDIO_TONE_ALARM);
+  ui_button(row, ICON_CLOSE, "Stopp", false, aud_stop_cb, nullptr);
 }
 #endif
 
 // ---------------------------------------------------------------- Rahmen
-static const char *NAV_ICONS[SEC_COUNT] = {ICON_WIFI, ICON_LINK, ICON_MONITOR, ICON_LIST, ICON_GAS, ICON_SUN, ICON_LIGHTNING, ICON_BATTERY, ICON_POWER, ICON_THERMO, ICON_HOUSE, ICON_PLUG, ICON_BULB, ICON_WAND, ICON_LOCK, ICON_INFO};
-#if SOC_VICTRON_EDITION
-static const char *NAV_TITLES[SEC_COUNT] = {"Netzwerk", "Shelly", "Anzeige", "Geräte", "Gas", "Victron", "", "Akkus (BMS)", "Power Stations", "Sensoren", "Fahrzeug", "Shelly (BT)", "", "", "Sicherung", "Info"};
-#else
-static const char *NAV_TITLES[SEC_COUNT] = {"Netzwerk", "MQTT", "Anzeige", "Geräte", "Gas/Heizung", "Victron", "Votronic", "Akkus (BMS)", "Power Stations", "Sensoren", "Fahrzeug", "Shelly (BT)", "Zigbee", "Regeln", "Sicherung", "Info"};
-#endif
+static const char *NAV_ICONS[SEC_COUNT] = {ICON_WIFI, ICON_HOUSE, ICON_LINK, ICON_MONITOR, ICON_SPEAKER, ICON_BULB, ICON_LOCK, ICON_INFO};
+static const char *NAV_TITLES[SEC_COUNT] = {"Netzwerk", "Home Assistant", "MQTT", "Anzeige", "Ton", "Zigbee", "Sicherung", "Info"};
 
 static void show_section(int sec) {
 #if WITH_ZB_DIRECT
@@ -3745,29 +1968,14 @@ static void show_section(int sec) {
   lv_obj_scroll_to_y(s_content, 0, LV_ANIM_OFF);
   switch (sec) {
     case SEC_WIFI: build_wifi(); break;
+    case SEC_HA: build_ha(); break;
     case SEC_MQTT: build_mqtt(); break;
     case SEC_DISPLAY: build_display(); break;
-    case SEC_DEVICES: build_devices(); break;
-    case SEC_GAS: build_gas(); break;
-    case SEC_VICTRON: build_victron(); break;
-    case SEC_VOTRONIC: build_votronic(); break;
-#if WITH_BMS
-    case SEC_BMS: build_bms(BMS_CAT_BAT); break;
-    case SEC_PSTATION: build_bms(BMS_CAT_PS); break;
-    case SEC_SENSOR: build_bms(BMS_CAT_SENSOR); break;
+#if WITH_AUDIO
+    case SEC_AUDIO: build_audio(); break;
 #endif
-    case SEC_HYMER:   // "Fahrzeug": Hymer Connect und Hobby
-      if (hymer_enabled()) build_hymer();
-      build_hobby();
-      break;
-    case SEC_SHELLY_BT:
-      build_shb();
-      break;
 #if WITH_ZB_DIRECT
     case SEC_ZIGBEE: build_zigbee(); break;
-#endif
-#if WITH_RULES
-    case SEC_RULES: build_rules(); break;
 #endif
     case SEC_BACKUP: build_backup(); break;
     default: build_info(); break;
@@ -3822,17 +2030,7 @@ void ui_settings_open(int section) {
   lv_obj_set_size(sp, 10, 6);
 
   // Feste Zeilenhoehe; passen nicht alle auf den Bildschirm, scrollt die Leiste
-  auto nav_visible = [](int i) {
-    // HA Display: keine Camper-Seiten (Geraete = Satelliten, Gas/Heizung, Victron)
-    if (HA_DISPLAY && (i == SEC_DEVICES || i == SEC_GAS || i == SEC_VICTRON)) return false;
-    if (i == SEC_HYMER && !hymer_enabled() && !WITH_HOBBY) return false;
-    if ((i == SEC_BMS || i == SEC_PSTATION || i == SEC_SENSOR) && !WITH_BMS) return false;
-    if (i == SEC_SHELLY_BT && !WITH_SHELLY_BLE) return false;
-    if (i == SEC_VOTRONIC && !WITH_VOTRONIC) return false;
-    if (i == SEC_ZIGBEE && !WITH_ZB_DIRECT) return false;
-    if (i == SEC_RULES && !WITH_RULES) return false;
-    return true;
-  };
+  auto nav_visible = [](int i) { return (i != SEC_ZIGBEE || WITH_ZB_DIRECT) && (i != SEC_AUDIO || WITH_AUDIO); };
   const int nav_h = 46;
   for (int i = 0; i < SEC_COUNT; i++) {
     lv_obj_t *it = lv_obj_create(nav);
@@ -3882,7 +2080,7 @@ void ui_settings_close() {
 
 void ui_settings_refresh() {
   if (!s_scr) return;
-  if (s_sec == SEC_DEVICES || s_sec == SEC_DISPLAY || s_sec == SEC_INFO) show_section(s_sec);
+  if (s_sec == SEC_DISPLAY || s_sec == SEC_INFO) show_section(s_sec);
 }
 
 void ui_settings_tick() {
@@ -3898,14 +2096,15 @@ void ui_settings_tick() {
   if (s_web_val) lv_label_set_text(s_web_val, web_text().c_str());
   if (s_mqtt_status) lv_label_set_text(s_mqtt_status, z2m_status_text());
   if (s_clock_val) lv_label_set_text(s_clock_val, clock_text().c_str());
+  if (s_ha_status) lv_label_set_text(s_ha_status, ha_status_text().c_str());
+#if WITH_VOICE
+  if (s_vc_status) lv_label_set_text(s_vc_status, vc_status_text().c_str());
+#endif
+#if WITH_ESPH
+  if (s_es_status) lv_label_set_text(s_es_status, es_status_text().c_str());
+#endif
   info_fill();
-  ui_settings_tick_victron();  // Ende der Suche, Alter der Werte
-  ui_settings_tick_shb();      // Shelly per Bluetooth: neue Werte, Suche
-  ui_settings_tick_sat();      // Satelliten im Einrichtungsmodus kommen und gehen, Stand der Einrichtung
 #if WITH_ZB_DIRECT
   ui_settings_tick_zigbee();   // Zigbee-Modul: Stand, Anlernen, Geraete und Werte
-#endif
-#if WITH_RULES
-  ui_settings_tick_rules();    // Regeln: zuletzt ausgeloest, wartet, Fehler
 #endif
 }

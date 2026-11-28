@@ -17,21 +17,7 @@ enum SaverMode : uint8_t {
   SAVER_DUEL = 4,    // Ball-Duell: zwei Schlaeger spielen automatisch
 };
 
-// Bluetooth-Protokolle, die das Panel auswertet (in den Einstellungen waehlbar)
-enum BleProto : uint8_t {
-  BLE_P_TRUMA = 0x01,    // Truma LevelControl (Gasflaschen)
-  BLE_P_MOPEKA = 0x02,   // Mopeka-Tanksensoren
-  BLE_P_VICTRON = 0x04,  // Victron Instant Readout
-  BLE_P_INETX = 0x08,    // Truma iNet X (Heizung)
-  BLE_P_SAT = 0x10,      // Satelliten, die ihre Werte per Bluetooth senden
-  BLE_P_HYMER = 0x20,    // Hymer Connect (SCU im Fahrzeug, gekoppelt)
-  BLE_P_BMS = 0x40,      // Akkus mit BMS per Bluetooth (Super B …), nur mit WITH_BMS
-  BLE_P_TPMS = 0x80,     // Reifendruck (SuperSense TPMS), nur mit WITH_TPMS
-};
-#define BLE_P_DEFAULT (BLE_P_TRUMA | BLE_P_MOPEKA | BLE_P_VICTRON)
-
 struct Settings {
-  uint8_t ble_protos = BLE_P_DEFAULT;
   uint8_t net_mode = NET_STA;
   uint8_t web_mode = 0;        // Webinterface: 0 immer an, 1 nur bei Bedarf (Knopf am Panel, aus nach 15 min ohne Zugriff)
   String ap_ssid, ap_pass;     // Panel-WLAN (Router/Kombi)
@@ -42,9 +28,6 @@ struct Settings {
   String hostname;
   String mqtt_host, mqtt_user, mqtt_pass, mqtt_base;
   uint16_t mqtt_port = 1883;
-  // Eingebauter MQTT-Broker (nur mit WITH_BROKER, z. B. P4): ab Werk aus; an = Panel nutzt ihn selbst
-  bool broker_on = false;
-  String broker_user, broker_pass;   // leeres Passwort = ohne Anmeldung
   uint8_t brightness = 80;     // %
   uint16_t dim_after = 120;    // Sekunden, 0 = nie
   uint8_t dim_level = 10;      // %, 0 = Display aus
@@ -68,5 +51,3 @@ bool settings_mqtt_configured();            // Host gesetzt oder automatische Su
 bool settings_mqtt_auto_active();           // automatische Broker-Suche im Panel-WLAN
 Settings settings_copy();                    // thread-sicher (fuer den Web-Task)
 void settings_apply(const Settings &s);      // uebernimmt + speichert (nur aus dem Haupt-Task)
-bool ble_proto_on(uint8_t p);                // thread-sicher, z. B. aus dem Bluetooth-Scan
-void ble_proto_set(uint8_t p, bool on);      // speichert sofort

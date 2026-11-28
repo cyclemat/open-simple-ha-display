@@ -93,6 +93,36 @@ body.en [data-de]{display:none}
   </div>
 
   <div class="card">
+    <h2><span data-de>Zigbee-Modul</span><span data-en>Zigbee module</span> <span class="chip">ESP32-H2</span> <span class="chip">Beta</span></h2>
+    <p class="d">
+      <span data-de>Funkmodul von ELECROW im Steckplatz des Displays – nur nötig, wenn Zigbee-Geräte direkt am Display hängen sollen. Über die <b>USB-C-Buchse des Moduls</b> aufspielen, nicht die des Displays. Reihenfolge: erst das Modul, dann das Display.</span>
+      <span data-en>ELECROW radio module in the display's slot – only needed if Zigbee devices are to be connected directly to the display. Flash through the <b>module's own USB-C port</b>, not the display's. Order: module first, then the display.</span>
+    </p>
+    <div class="btns">
+      <div class="opt">
+        <b><span data-de>Nur Firmware (Update)</span><span data-en>Firmware only (update)</span></b>
+        <p><span data-de>Programm und Gerätetreiber neu; das Zigbee-Netz und die angelernten Geräte bleiben.</span>
+           <span data-en>New firmware and device drivers; the Zigbee network and paired devices are kept.</span></p>
+        <esp-web-install-button manifest="m/h2-update.json">
+          <button slot="activate" class="btn p"><span data-de>Update aufspielen</span><span data-en>Install update</span></button>
+          <span slot="unsupported" class="hint err"><span data-de>Dieser Browser kann kein USB-Flashen – bitte Chrome oder Edge am PC.</span><span data-en>This browser cannot flash over USB – please use Chrome or Edge on a PC.</span></span>
+          <span slot="not-allowed" class="hint err"><span data-de>Nur über https bzw. http://localhost möglich (Startskript flasher.bat benutzen).</span><span data-en>Only possible via https or http://localhost (use flasher.bat).</span></span>
+        </esp-web-install-button>
+      </div>
+      <div class="opt">
+        <b><span data-de>Komplett (neues Modul)</span><span data-en>Complete (new module)</span></b>
+        <p class="warn"><span data-de>Für neue Module. Mit „Gerät löschen“ geht das Zigbee-Netz verloren – alle Geräte müssen neu angelernt werden.</span>
+           <span data-en>For new modules. With “Erase device” the Zigbee network is lost – all devices have to be paired again.</span></p>
+        <esp-web-install-button manifest="m/h2-komplett.json">
+          <button slot="activate" class="btn danger"><span data-de>Komplett aufspielen</span><span data-en>Install complete image</span></button>
+          <span slot="unsupported" class="hint err"><span data-de>Dieser Browser kann kein USB-Flashen – bitte Chrome oder Edge am PC.</span><span data-en>This browser cannot flash over USB – please use Chrome or Edge on a PC.</span></span>
+          <span slot="not-allowed" class="hint err"><span data-de>Nur über https bzw. http://localhost möglich (Startskript flasher.bat benutzen).</span><span data-en>Only possible via https or http://localhost (use flasher.bat).</span></span>
+        </esp-web-install-button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
     <h2><span data-de>So geht’s</span><span data-en>How it works</span></h2>
     <ol data-de>
       <li>Display per <b>USB-C</b> an den PC anschließen (Datenkabel).</li>

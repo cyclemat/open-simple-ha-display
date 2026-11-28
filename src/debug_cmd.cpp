@@ -1,5 +1,4 @@
 // Befehle ueber die serielle Schnittstelle – siehe debug_cmd.h
-#include "rules.h"
 #include "debug_cmd.h"
 #include <Arduino.h>
 #include <ctype.h>
@@ -12,18 +11,13 @@
 #include "net.h"
 #include "z2m.h"
 #include "zb_direct.h"
+#include "voice.h"
+#include "esph.h"
 #include "board.h"
 #include "settings.h"
-#include "hymer.h"
-#include "hobby.h"
-#include "votronic.h"
 #include <lwip/sockets.h>
 #include "dbglog.h"
-#include "victron_ctl.h"
-#include "truma.h"
-#include "cerbo.h"
 #include "web_server.h"
-#include "board_crowpanel146.h"
 #if defined(BOARD_P4) && BOARD_P4
 // P4: WLAN und Bluetooth laufen im ESP32-C6 (ESP-Hosted). Dessen Firmware laesst sich vom P4 aus aktualisieren:
 // Befehl "c6update" laedt sie von espressif.github.io (WLAN mit Internet noetig) und schreibt sie in den C6.
@@ -38,7 +32,7 @@
 #define DISPLAY_TESTING 0
 #endif
 
-static char s_line[32];
+static char s_line[160];   // lang genug fuer "zb raw {…}"
 static uint8_t s_len = 0;
 
 // ---------------------------------------------------------------- Speicher nach jedem Startschritt
@@ -124,7 +118,6 @@ static void send_screenshot() {
 }
 #endif
 
-#if HA_DISPLAY
 // Bildschirmfoto auf Anfrage ("shot") ueber die serielle Schnittstelle (UART/USB-Wandler, 115200): halbe Aufloesung,
 // damit es in etwa einer halben Minute durch ist. Gleiches Format wie tools/screenshot.py ("SOCSHOT b h RGB565").
 // div = 2: halbe Aufloesung (~27 s), div = 1: volle Aufloesung (~1 3/4 min, Befehl "shotfull")
@@ -145,7 +138,6 @@ static void send_shot(int div) {
   }
   Serial.print("\nSOCEND\n");
 }
-#endif
 
 #if HAS_C6
 // Funkchip (ESP32-C6) aus einer Datei auf der SD-Karte aktualisieren – z. B. zurueck auf Elecrows Original
@@ -186,16 +178,6 @@ static void print_info() {
   log_printf("Panel-WLAN: %s \"%s\", Kanal %u, %d Teilnehmer, %s\n", net_ap_active() ? "an" : "aus", g_settings.ap_ssid.c_str(),
              g_settings.ap_channel, net_ap_clients(), net_ap_ip().c_str());
   log_printf("MQTT: %s (%s), %u Geraete\n", z2m_connected() ? "verbunden" : "getrennt", z2m_status_text(), (unsigned)z2m_count());
-  log_printf("Bluetooth-Protokolle:%s%s%s%s%s%s\n", ble_proto_on(BLE_P_TRUMA) ? " Truma" : "", ble_proto_on(BLE_P_MOPEKA) ? " Mopeka" : "",
-             ble_proto_on(BLE_P_VICTRON) ? " Victron" : "", ble_proto_on(BLE_P_INETX) && WITH_TRUMA_INETX ? " iNetX" : "",
-#if SOC_VICTRON_EDITION
-             "", "");
-#else
-             ble_proto_on(BLE_P_SAT) ? " Satelliten" : "", ble_proto_on(BLE_P_HYMER) ? " Hymer" : "");
-#endif
-  log_printf("Bluetooth-Scan: %s\n", truma_scan_status().c_str());
-  if (hymer_enabled() && ble_proto_on(BLE_P_HYMER)) log_printf("Hymer: %s\n", hymer_status().c_str());   // nur wenn eingeschaltet
-  if (cerbo_configured()) log_printf("Cerbo GX: %s – %s\n", cerbo_status().c_str(), cerbo_debug_text().c_str());
 #if HAS_C6
   {
     uint32_t a = 0, b = 0, c = 0, x = 0, y = 0, z = 0;
@@ -211,50 +193,6 @@ static void print_info() {
   log_printf("Hintergrundbeleuchtung: %u %%%s\n", board_backlight(), board_is_dimmed() ? " (Ruhezustand)" : "");
   log_printf("==========================================\n\n");
 }
-
-#if HAS_C6
-// Selbsttest der Bluetooth-Schluesselrechnung (P-256, Secure Connections) im NimBLE-Stack des P4.
-// Grund: Kopplung mit PIN scheitert am P4 mit "DHKey Check Failed"; der Stack rechnet mit dem ECC-Rechenwerk des Chips.
-extern "C" int ble_sm_alg_gen_key_pair(uint8_t *pub, uint8_t *priv);
-extern "C" int ble_sm_alg_gen_dhkey(const uint8_t *peer_pub_key_x, const uint8_t *peer_pub_key_y, const uint8_t *our_priv_key,
-                                    uint8_t *out_dhkey);
-static void hexle(const char *t, const uint8_t *d) {   // Schluessel liegen little-endian vor
-  char b[65];
-  for (int i = 0; i < 32; i++) snprintf(b + 2 * i, 3, "%02x", d[31 - i]);
-  log_printf("  %s %s\n", t, b);
-}
-static void sm_selftest() {
-  // Basispunkt G der Kurve P-256 (big-endian), hier little-endian abgelegt
-  static const char *GX = "6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296";
-  static const char *GY = "4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5";
-  uint8_t gx[32], gy[32];
-  for (int i = 0; i < 32; i++) {
-    unsigned v;
-    sscanf(GX + 2 * i, "%2x", &v);
-    gx[31 - i] = v;
-    sscanf(GY + 2 * i, "%2x", &v);
-    gy[31 - i] = v;
-  }
-  int fails = 0;
-  for (int run = 0; run < 3; run++) {
-    uint8_t pa[64], ka[32], pb[64], kb[32], d1[32], d2[32], g1[32];
-    int r1 = ble_sm_alg_gen_key_pair(pa, ka), r2 = ble_sm_alg_gen_key_pair(pb, kb);
-    int r3 = ble_sm_alg_gen_dhkey(pb, pb + 32, ka, d1), r4 = ble_sm_alg_gen_dhkey(pa, pa + 32, kb, d2);
-    int r5 = ble_sm_alg_gen_dhkey(gx, gy, ka, g1);   // a*G = oeffentlicher Schluessel A (x)
-    bool sym = !memcmp(d1, d2, 32), pub = !memcmp(g1, pa, 32);
-    log_printf("Lauf %d: Rueckgaben %d %d %d %d %d, a*B == b*A: %s, a*G == A: %s\n", run + 1, r1, r2, r3, r4, r5,
-               sym ? "ja" : "NEIN", pub ? "ja" : "NEIN");
-    if (!sym || !pub || r1 || r2 || r3 || r4 || r5) {
-      fails++;
-      hexle("a*B", d1);
-      hexle("b*A", d2);
-      hexle("A.x", pa);
-      hexle("a*G", g1);
-    }
-  }
-  log_printf(fails ? "ERGEBNIS: Schluesselrechnung FEHLERHAFT (%d von 3)\n" : "ERGEBNIS: Schluesselrechnung in Ordnung\n", fails);
-}
-#endif
 
 // Belegte lwIP-Sockets zaehlen und (list) je Zeile mit Art, lokalem Port und Gegenstelle beschreiben
 std::string debug_sockets(int *used, int *tcp, int *udp, bool list) {
@@ -296,14 +234,6 @@ static void run(const char *cmd) {
     print_tasks();
   } else if (!strcmp(cmd, "boot")) {
     print_boot();
-#if WITH_VICTRON_CTL
-  } else if (!strcmp(cmd, "vctl")) {
-    vctl_print_debug();
-#endif
-#if WITH_VOTRONIC
-  } else if (!strcmp(cmd, "votronic")) {
-    votronic_print_debug();
-#endif
   } else if (!strcmp(cmd, "sockets")) {   // belegte lwIP-Sockets (Vorrat ist klein, z. B. 16 fuer alles)
     int used = 0;
     std::string t = debug_sockets(&used, nullptr, nullptr, true);
@@ -327,37 +257,31 @@ static void run(const char *cmd) {
       delay(2);
     }
     log_printf("\n----- Ende (%u Zeichen) -----\n", (unsigned)r.size());
-  } else if (!strcmp(cmd, "ble")) {
-    log_printf("Zaehle Bluetooth-Geraete 20 s lang ...\n");
-    truma_ble_census(20);
-#if WITH_HYMER
-  } else if (!strcmp(cmd, "hobby")) {
-    hobby_print_debug();
-  } else if (!strcmp(cmd, "hymer")) {
-    hymer_print_debug();
-#endif
-#if BOARD_CROWPANEL146
-  } else if (!strcmp(cmd, "touch")) {
-    log_printf("Touch: 20 s lang Rohwerte und Gesten ausgeben - jetzt wischen/tippen\n");
-    board_touch_debug(20000);
-#endif
 #if DISPLAY_TESTING
   } else if (!strcmp(cmd, "screenshot")) {
     send_screenshot();
 #endif
-#if HA_DISPLAY
+  } else if (!strcmp(cmd, "voice") || !strcmp(cmd, "voice go")) {   // Sprachassistent: Stand bzw. ohne Aufweckwort starten
+    if (!strcmp(cmd, "voice go")) voice_trigger();
+    VoiceInfo vi = voice_info();
+    VoiceCfg vc = voice_cfg();
+    log_printf("Sprachassistent: %s, Aufweckwort %s, Verstaerkung %d, Zustand %d, Pegel %d %%, %s\n", vc.on ? "an" : "aus",
+               vc.wake ? "in Home Assistant" : vi.word.c_str(), vc.gain, vi.state, vi.level, vi.status.c_str());
+    if (!vi.heard.empty() || !vi.reply.empty() || !vi.error.empty())
+      log_printf("  verstanden: %s | Antwort: %s | Fehler: %s\n", vi.heard.c_str(), vi.reply.c_str(), vi.error.c_str());
+  } else if (!strcmp(cmd, "esph")) {   // ESPHome-Schnittstelle: Stand
+    EsphInfo ei = esph_info();
+    log_printf("ESPHome: %s, %s, Sprach-Satellit %s, Gegenstelle %s\n", ei.on ? "an" : "aus", ei.status.c_str(),
+               ei.voice ? "abonniert" : "nein", ei.client.c_str());
   } else if (!strcmp(cmd, "shot")) {
     send_shot(2);
   } else if (!strcmp(cmd, "shotfull")) {
     send_shot(1);
-#endif
 #if HAS_C6
   } else if (!strcmp(cmd, "c6update")) {
     std::string err;   // eigener Task (c6_update.cpp), blockiert die Konsole nicht mehr
     if (c6_update_start(false, err)) log_printf("Funkchip-Update: lade %s ... Panel startet danach neu.\n", hostedGetUpdateURL());
     else log_printf("Funkchip-Update nicht moeglich: %s\n", err.c_str());
-  } else if (!strcmp(cmd, "smtest")) {
-    sm_selftest();
   } else if (!strcmp(cmd, "c6datei")) {
     std::string err;
     if (c6_update_start(true, err)) log_printf("Funkchip-Update aus /sd/c6.bin laeuft – Panel startet danach neu.\n");
@@ -367,8 +291,6 @@ static void run(const char *cmd) {
   } else if (!strncmp(cmd, "zb", 2) && (cmd[2] == 0 || cmd[2] == ' ')) {
     zbd_debug(cmd + 2);   // zb | zb list | zb permit [s] | zb refresh | zb trace | zb diag | zb raw {"c":…}
 #endif
-  } else if (!strcmp(cmd, "rules") || !strcmp(cmd, "regeln")) {
-    rules_debug();
   } else if (!strcmp(cmd, "webpw")) {
     web_password_reset();
     log_printf("Zugangspasswort der Weboberflaeche ist wieder \"panelsat\" - beim naechsten Oeffnen ein neues festlegen.\n");
@@ -377,11 +299,11 @@ static void run(const char *cmd) {
     delay(200);
     ESP.restart();
   } else if (!strcmp(cmd, "help") || !strcmp(cmd, "?") || !strcmp(cmd, "hilfe")) {
-    log_printf("Befehle: debug (bzw. info/ram/status), tasks, boot, ble%s, webpw (Web-Passwort zuruecksetzen), reboot, help%s%s%s%s\n",
-               WITH_VOTRONIC ? ", votronic" : "", WITH_HYMER ? ", hymer" : "", WITH_HOBBY ? ", hobby" : "", DISPLAY_TESTING ? ", screenshot (tools/screenshot.py)" : "",
+    log_printf("Befehle: debug (bzw. info/ram/status), tasks, boot, webpw (Web-Passwort zuruecksetzen), reboot, help%s%s\n",
+               DISPLAY_TESTING ? ", screenshot (tools/screenshot.py)" : "",
                HAS_C6 ? ", c6update (Funkchip aus dem Internet), c6datei (Funkchip aus /sd/c6.bin)" : "");
 #if WITH_ZB_DIRECT
-    log_printf("Zigbee-Modul: zb (Stand), zb list, zb permit [Sekunden], zb refresh, zb trace, zb diag, zb raw {\"c\":\"info\"}\n");
+    log_printf("Zigbee-Modul: zb (Stand), zb list, zb permit [Sekunden], zb refresh, zb trace, zb diag, zb nb (Funk), zb setup, zb channel [11..26], zb txpower [dBm], zb poll [s], zb reboot, zb raw {\"c\":\"info\"}\n");
 #endif
   } else {
     log_printf("Unbekannter Befehl \"%s\" - help zeigt die Befehle\n", cmd);

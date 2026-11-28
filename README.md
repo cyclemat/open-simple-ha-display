@@ -111,6 +111,9 @@ Fertige Firmware per USB direkt aus dem Browser aufspielen – am PC mit Chrome 
 „Nur Firmware (Update)“ behält alle Einstellungen, „Komplett“ richtet das Gerät neu ein und **löscht alle
 Einstellungen**. Die Dateien dazu liegen im Ordner [`release/`](release/).
 
+Das **Zigbee-Modul** (ESP32-H2) hat im Flasher eine eigene Karte *(Beta)*: über die USB-C-Buchse des Moduls
+aufspielen, zuerst das Modul, dann das Display. Beim Update bleiben das Zigbee-Netz und die angelernten Geräte.
+
 ### 🛠 Selbst bauen
 
 1. Firmware aufspielen (per USB-C am Display):
@@ -222,6 +225,8 @@ unter seiner 100.x-Adresse erreichbar.
 | Material Design Icons (nur auf Wunsch nachgeladen) | [Pictogrammers](https://pictogrammers.com/library/mdi/) | Apache-2.0 |
 
 Die Namen der Zigbee-Werte folgen [Zigbee2MQTT](https://www.zigbee2mqtt.io/) (nur das Protokollwissen, eigener Code).
+Die Geräteliste des Zigbee-Moduls (`release/zb_drivers.bin`) ist aus
+[zigbee-herdsman-converters](https://github.com/Koenkk/zigbee-herdsman-converters) (MIT) erzeugt.
 
 ---
 

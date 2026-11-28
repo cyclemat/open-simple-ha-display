@@ -1,7 +1,6 @@
 // Tabelle der ESP32-P4-Boards – siehe board_p4.h. Neues Board: Eintrag unten anfuegen.
 #include "board_p4.h"
 
-#if BOARD_P4
 #include <Preferences.h>
 #include <string.h>
 #include <string>
@@ -56,4 +55,3 @@ bool p4_board_select(const char *id) {
   p.end();
   return true;
 }
-#endif

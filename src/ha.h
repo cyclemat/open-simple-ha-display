@@ -54,6 +54,20 @@ bool ha_with(const std::string &entity_id, const std::function<void(const std::s
 // Dienst aufrufen, z. B. ha_call("light", "turn_on", "light.x", "{\"brightness_pct\":50}")
 bool ha_call(const char *domain, const char *service, const std::string &entity_id, const std::string &data_json = "");
 
+// ---- Sprachassistent: Assist-Pipeline von Home Assistant ueber dieselbe Verbindung (voice.cpp)
+// Ablauf: ha_voice_start() -> Ereignis "run-start" -> Mikrofon-Ton mit ha_voice_audio() nachschieben (wird gepuffert,
+// bis HA bereit ist) -> bei "stt-vad-end"/"stt-end" ha_voice_end() -> "intent-end" (Antworttext), "tts-end"
+// (Adresse der gesprochenen Antwort), "run-end". Fehler kommen als "error" mit {code, message}.
+// Der Rueckruf laeuft im HA-Task: nur kurz Werte uebernehmen, nichts Langes tun.
+typedef std::function<void(const char *type, JsonObjectConst data)> HaVoiceCb;
+// wake_in_ha: Home Assistant erkennt das Aufweckwort selbst (Stufe "wake_word", braucht dort z. B. openWakeWord) –
+// dann laeuft der Ton schon vor dem Aufwecken; Ereignis "wake_word-end" = erkannt. Sonst beginnt HA gleich mit dem Zuhoeren.
+bool ha_voice_start(bool want_tts, bool wake_in_ha, HaVoiceCb cb);   // false = nicht verbunden oder schon eine Anfrage aktiv
+void ha_voice_audio(const int16_t *pcm, size_t samples);     // 16 kHz, 16 Bit, mono
+void ha_voice_end();                                         // Aufnahme zu Ende
+void ha_voice_cancel();                                      // Anfrage verwerfen (kein Rueckruf mehr)
+bool ha_voice_active();
+
 // ---- Lampen/Schalter wie Zigbee-Geraete (z2m.cpp reicht "ha:"-Schluessel hierher weiter)
 bool ha_ctl_get(const std::string &key, ControlView &out);
 void ha_ctl_toggle(const std::string &key);

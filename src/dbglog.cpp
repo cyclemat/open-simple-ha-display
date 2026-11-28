@@ -460,20 +460,5 @@ uint32_t dbglog_lost() { return s_lost; }
 
 size_t dbglog_ring_size() { return s_ring_cfg; }
 
-#if DBGLOG_CYD_SD
-#include <SD.h>
-#include <SPI.h>
-// CYD (ESP32-2432S028R): Kartenslot am VSPI. Erst einbinden, wenn der Debug-Log ihn braucht (spart RAM).
-const char *dbglog_cyd_sd() {
-  static bool ok = false;
-  static SPIClass spi(VSPI);
-  if (!ok) {
-    spi.begin(18, 19, 23, 5);
-    ok = SD.begin(5, spi, 16000000, "/sd", 2);
-    if (!ok) spi.end();
-  }
-  return ok ? "/sd/logs" : "";
-}
-#endif
 
 #endif   // WITH_DBGLOG

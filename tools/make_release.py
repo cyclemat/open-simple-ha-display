@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
 """Legt die zuletzt gebaute Firmware in release/ ab und schreibt die Manifeste des Web-Flashers (flasher/m/).
 
-  python tools/make_release.py            (nach "pio run")
+  python tools/make_release.py            (nach "pio run" und "pio run -d h2"; was nicht gebaut ist, wird uebersprungen)
+  python tools/make_release.py h2         nur das Zigbee-Modul
+  python tools/make_release.py display    nur das Display
 
 release/open-simple-ha-display.bin        komplett (Bootloader + Partitionen + Firmware), ab Adresse 0x0 – loescht Einstellungen
 release/ota/open-simple-ha-display.bin    nur die Firmware – Update ueber die Weboberflaeche bzw. ab 0x10000
 release/ota/bootloader.bin, partitions.bin  fuer "Nur Firmware" im Web-Flasher (Einstellungen bleiben)
+
+release/zigbee-modul-h2.bin               Zigbee-Modul ESP32-H2 komplett (Programm + Geraetetreiber), ab 0x0
+release/ota/zigbee-modul-h2.bin           nur das Programm des Moduls (0x10000)
+release/ota/h2-bootloader.bin, h2-partitions.bin   fuer "Nur Firmware" (0x0 / 0x8000)
+release/zb_drivers.bin                    Geraetetreiber des Moduls (0x1F0000) – erzeugt tools/z2m_drivers.js, liegt fertig im Repo
 """
 import json
 import os
@@ -19,6 +26,9 @@ ENV = "ha-display-p4"
 BUILD = os.path.join(ROOT, ".pio", "build", ENV)
 REL = os.path.join(ROOT, "release")
 NAME = "open-simple-ha-display"
+H2_BUILD = os.path.join(ROOT, "h2", ".pio", "build", "zigbee-h2")
+H2_NAME = "zigbee-modul-h2"
+H2_DRV_OFF = 0x1F0000   # Bereich zbdrv (h2/partitions_h2.csv)
 
 
 def version():
@@ -27,11 +37,50 @@ def version():
     return m.group(1) if m else "0.0.0"
 
 
-def main():
+def h2():
+    need = ["firmware.factory.bin", "firmware.bin", "bootloader.bin", "partitions.bin"]
+    for n in need:
+        if not os.path.isfile(os.path.join(H2_BUILD, n)):
+            print("Zigbee-Modul uebersprungen – nicht gebaut (pio run -d h2)")
+            return
+    drv = os.path.join(REL, "zb_drivers.bin")
+    if not os.path.isfile(drv):
+        sys.exit("Fehlt: release/zb_drivers.bin (Geraetetreiber, tools/z2m_drivers.js)")
+    os.makedirs(os.path.join(REL, "ota"), exist_ok=True)
+    shutil.copyfile(os.path.join(H2_BUILD, "firmware.bin"), os.path.join(REL, "ota", H2_NAME + ".bin"))
+    shutil.copyfile(os.path.join(H2_BUILD, "bootloader.bin"), os.path.join(REL, "ota", "h2-bootloader.bin"))
+    shutil.copyfile(os.path.join(H2_BUILD, "partitions.bin"), os.path.join(REL, "ota", "h2-partitions.bin"))
+    fac = open(os.path.join(H2_BUILD, "firmware.factory.bin"), "rb").read()
+    if len(fac) > H2_DRV_OFF:
+        sys.exit("Programm des Zigbee-Moduls ist zu gross (reicht in den Treiberbereich)")
+    with open(os.path.join(REL, H2_NAME + ".bin"), "wb") as f:   # Programm, Luecke mit 0xFF, Treiber
+        f.write(fac + b"\xff" * (H2_DRV_OFF - len(fac)) + open(drv, "rb").read())
+    ver = version()
+    mdir = os.path.join(ROOT, "flasher", "m")
+    os.makedirs(mdir, exist_ok=True)
+    # "Komplett" fragt, ob vorher alles geloescht werden soll (dann ist auch das Zigbee-Netz weg)
+    full = {"name": "open-simple-HA Zigbee-Modul", "version": ver, "new_install_prompt_erase": True,
+            "new_install_improv_wait_time": 0,
+            "builds": [{"chipFamily": "ESP32-H2", "parts": [{"path": "../../release/%s.bin" % H2_NAME, "offset": 0}]}]}
+    upd = {"name": "open-simple-HA Zigbee-Modul", "version": ver, "new_install_prompt_erase": False,
+           "new_install_improv_wait_time": 0,
+           "builds": [{"chipFamily": "ESP32-H2", "parts": [
+               {"path": "../../release/ota/h2-bootloader.bin", "offset": 0},
+               {"path": "../../release/ota/h2-partitions.bin", "offset": 0x8000},
+               {"path": "../../release/ota/%s.bin" % H2_NAME, "offset": 0x10000},
+               {"path": "../../release/zb_drivers.bin", "offset": H2_DRV_OFF}]}]}
+    json.dump(full, open(os.path.join(mdir, "h2-komplett.json"), "w", encoding="utf-8"))
+    json.dump(upd, open(os.path.join(mdir, "h2-update.json"), "w", encoding="utf-8"))
+    when = time.strftime("%Y-%m-%d %H:%M", time.localtime(os.path.getmtime(os.path.join(H2_BUILD, "firmware.bin"))))
+    print("Zigbee-Modul %s (%s) in release/ abgelegt, Manifeste in flasher/m/ geschrieben" % (ver, when))
+
+
+def display():
     need = ["firmware.factory.bin", "firmware.bin", "bootloader.bin", "partitions.bin"]
     for n in need:
         if not os.path.isfile(os.path.join(BUILD, n)):
-            sys.exit("Fehlt: %s – zuerst bauen (pio run)" % os.path.join(BUILD, n))
+            print("Display uebersprungen – nicht gebaut (pio run)")
+            return
     os.makedirs(os.path.join(REL, "ota"), exist_ok=True)
     shutil.copyfile(os.path.join(BUILD, "firmware.factory.bin"), os.path.join(REL, NAME + ".bin"))
     shutil.copyfile(os.path.join(BUILD, "firmware.bin"), os.path.join(REL, "ota", NAME + ".bin"))
@@ -50,7 +99,14 @@ def main():
                 "# Ready-made firmware – version %s\n\nBuilt on %s.\n\n" % (ver, when) +
                 "- **`%s.bin`** – complete image, via USB at address `0x0`. **Erases all settings.**\n" % NAME +
                 "- **`ota/%s.bin`** – firmware only: update through the web UI (Settings → Info) or via USB at `0x10000`. "
-                "Settings are kept.\n" % NAME)
+                "Settings are kept.\n" % NAME +
+                "\n---\n\n# Zigbee-Modul (ESP32-H2) / Zigbee module\n\n"
+                "- **`%s.bin`** – komplett (Programm + Gerätetreiber), über die USB-C-Buchse des Moduls ab `0x0`. "
+                "Wird vorher alles gelöscht, ist das Zigbee-Netz weg (Geräte neu anlernen). / complete image "
+                "(firmware + device drivers), via the module's own USB-C port at `0x0`.\n" % H2_NAME +
+                "- **`ota/%s.bin`** – nur das Programm, ab `0x10000`. / firmware only, at `0x10000`.\n" % H2_NAME +
+                "- **`zb_drivers.bin`** – Gerätetreiber, ab `0x1F0000` (aus der Gerätedatenbank von Zigbee2MQTT, "
+                "zigbee-herdsman-converters, MIT). / device drivers, at `0x1F0000`.\n")
     mdir = os.path.join(ROOT, "flasher", "m")
     os.makedirs(mdir, exist_ok=True)
     full = {"name": "open-simple-HA Display", "version": ver, "new_install_prompt_erase": True,
@@ -70,6 +126,16 @@ def main():
     if os.path.isfile(boot) and not os.path.isfile(dst):
         shutil.copyfile(boot, dst)
     print("Release %s (%s) in release/ abgelegt, Manifeste in flasher/m/ geschrieben" % (ver, when))
+
+
+def main():
+    what = sys.argv[1] if len(sys.argv) > 1 else "all"
+    if what not in ("all", "display", "h2"):
+        sys.exit("Aufruf: python tools/make_release.py [display|h2]")
+    if what in ("all", "display"):
+        display()
+    if what in ("all", "h2"):
+        h2()
 
 
 if __name__ == "__main__":

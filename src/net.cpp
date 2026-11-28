@@ -18,13 +18,9 @@
 #include <fcntl.h>
 #include <unistd.h>
 
-#if UI_WEB_SETUP
 // Einrichtung nur ueber den Browser (UI_WEB_SETUP, z. B. CrowPanel 1.46"): wie WLED 4.3.2.1 – Android zeigt die Anmeldeseite des WLANs nur
 // bei einer Adresse, die nicht nach Heimnetz aussieht (bei 192.168.x.x meldet es nur "kein Internet")
 static const IPAddress AP_IP(4, 3, 2, 1);
-#else
-static const IPAddress AP_IP(192, 168, 4, 1);   // grosse Panels: Router-Modus mit Hubs, Adresse bleibt
-#endif
 static const IPAddress AP_MASK(255, 255, 255, 0);
 
 static uint8_t s_mode = NET_STA;
@@ -117,14 +113,12 @@ static void on_ntp_sync(struct timeval *) {
 void net_begin() {
   s_mode = g_settings.net_mode;
   s_last_ok = millis();
-#if UI_WEB_SETUP
   // Kein Einstellungsmenue am Display: ohne Heimnetz gleich das Panel-WLAN dazu, damit man die Weboberflaeche
   // erreicht (nicht gespeichert – schliesst wieder, sobald das Heimnetz verbunden ist, siehe net_loop)
   if (s_mode == NET_STA && g_settings.wifi_ssid.isEmpty()) {
     s_mode = NET_APSTA;
     s_auto_ap = true;
   }
-#endif
   if (s_mode == NET_OFF) {
     // Nur den TCP/IP-Stack (Webserver/UDP brauchen ihn), aber keinen WLAN-Treiber: der kostet den meisten internen RAM
     Network.begin();
@@ -218,7 +212,6 @@ static void web_scan_loop() {
 void net_loop() {
   if (s_mode == NET_OFF) return;
   web_scan_loop();
-#if UI_WEB_SETUP
   // Heimnetz eingerichtet, aber 3 Minuten nicht erreichbar: Panel-WLAN zuschalten (sonst kaeme man nicht mehr an die
   // Weboberflaeche, um es zu aendern)
   if (s_mode == NET_STA && !net_connected() && millis() - s_last_ok > 180000UL) {
@@ -250,7 +243,6 @@ void net_loop() {
       s_auto_ap_idle = 0;
     }
   }
-#endif
   if (s_dns_on) s_dns.processNextRequest();
   if (s_scan_req) scan_try();
   // Nach der Suche wieder verbinden – auch wenn niemand die Ergebnisse abholt (Seite verlassen)

@@ -1,4 +1,4 @@
-// Simple Open Camper – Zigbee-Funkmodul (ESP32-H2 im Steckplatz des CrowPanel-P4)
+// open-simple-HA – Zigbee-Funkmodul (ESP32-H2 im Steckplatz des CrowPanel-P4)
 //
 // Grundgeruest: Zigbee-Koordinator (Espressif-Zigbee-Stack), Anlernen auf Befehl, Abfrage neuer Geraete
 // (Endpunkte, Cluster, Hersteller/Modell), Binden + Melden fuer Standard-Cluster, Weitergabe aller Attribut-
@@ -14,7 +14,9 @@
 #include <Preferences.h>
 
 #include <algorithm>
+#include <array>
 #include <deque>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -68,6 +70,11 @@ struct Dev {
   std::string occ_prop;
   std::vector<std::pair<std::string, std::string>> last;   // letzte Werte (Name -> JSON), fuer "config"
   bool tuya_btn = false;   // Tuya-Taster: sendet nach 0xFD noch Ein/Aus hinterher – das wird ignoriert
+  // Funk (nur im RAM): wann zuletzt gehoert, Guete der letzten Nachricht, Abfragen ohne Antwort
+  uint32_t seen_ms = 0, meter_ms = 0, poll_ms = 0, ping_ms = 0;
+  uint8_t lqi = 0, ping_miss = 0, poll_miss = 0;
+  int8_t rssi = 0;
+  bool heard = false;
 };
 
 // ---------------------------------------------------------------- Treiberliste (Bereich "zbdrv", zb_drivers.h)
@@ -277,22 +284,243 @@ void send_drv(const char *ieee, uint32_t rec) {
 }
 
 // ---------------------------------------------------------------- Speichern (NVS "zbh2")
+// Flash-Schreiben haelt den Prozessor (und damit den Funkempfang) kurz an. Deshalb: nicht im Zigbee-Task, erst kurz
+// nach der Aenderung (mehrere Aenderungen = ein Schreibvorgang) und nur die Eintraege, die sich geaendert haben.
+volatile uint32_t s_save_due = 0;   // millis(), 0 = nichts zu speichern
 void save_devs() {
+  uint32_t t = millis() + 1500;
+  s_save_due = t ? t : 1;
+}
+// Aufruf aus loop() (bzw. vor dem Zuruecksetzen); "lines" = Geraete als JSON, unter esp_zb_lock erzeugt
+void store_devs(const std::vector<String> &lines) {
   Preferences p;
   if (!p.begin("zbh2", false)) return;
-  p.clear();
-  p.putUChar("n", (uint8_t)s_devs.size());
-  for (size_t i = 0; i < s_devs.size(); i++) {
-    JsonDocument j;
-    dev_json(j.to<JsonObject>(), s_devs[i]);
-    String s;
-    serializeJson(j, s);
-    char k[6];
+  uint8_t old_n = p.getUChar("n", 0);
+  char k[6];
+  for (size_t i = 0; i < lines.size(); i++) {
     snprintf(k, sizeof(k), "d%u", (unsigned)i);
-    p.putString(k, s);
+    if (p.getString(k, "") != lines[i]) p.putString(k, lines[i]);
   }
+  for (size_t i = lines.size(); i < old_n; i++) {
+    snprintf(k, sizeof(k), "d%u", (unsigned)i);
+    p.remove(k);
+  }
+  if (old_n != lines.size()) p.putUChar("n", (uint8_t)lines.size());
   p.end();
 }
+std::vector<String> devs_lines() {   // nur unter esp_zb_lock
+  std::vector<String> v;
+  for (auto &d : s_devs) {
+    JsonDocument j;
+    dev_json(j.to<JsonObject>(), d);
+    String t;
+    serializeJson(j, t);
+    v.push_back(t);
+  }
+  return v;
+}
+
+// ---------------------------------------------------------------- Einstellungen des Moduls (NVS "zbh2c")
+int8_t s_txp = 127;        // Sendeleistung in dBm, 127 = Vorgabe des Stacks
+uint16_t s_poll_s = 60;    // Messwerte (Leistung, Zaehler) so oft abfragen, wenn das Geraet nicht selbst meldet; 0 = aus
+uint8_t s_ch_want = 0;     // gewuenschter Kanal 11..26 (0 = der Stack sucht selbst); gilt beim Bilden eines neuen Netzes
+void cfg_load() {
+  Preferences p;
+  if (!p.begin("zbh2c", true)) return;
+  s_txp = p.getChar("txp", 127);
+  s_poll_s = p.getUShort("poll", 60);
+  s_ch_want = p.getUChar("chw", 0);
+  if (s_ch_want && (s_ch_want < 11 || s_ch_want > 26)) s_ch_want = 0;
+  p.end();
+}
+void cfg_save() {
+  Preferences p;
+  if (!p.begin("zbh2c", false)) return;
+  p.putChar("txp", s_txp);
+  p.putUShort("poll", s_poll_s);
+  p.putUChar("chw", s_ch_want);
+  p.end();
+}
+// Kanalwechsel: Mgmt_NWK_Update (0xFE). Der Koordinator uebernimmt den Kanal aus seiner eigenen Rundsendung nicht und
+// vergisst ihn beim Neustart (esp-zigbee-sdk Issue 836) – deshalb zusaetzlich an sich selbst (0x0000) und nach jedem
+// Start pruefen (chan_tick). Nur im Zigbee-Task bzw. unter esp_zb_lock.
+void chan_req(uint8_t ch, uint16_t dst) {
+  esp_zb_zdo_mgmt_nwk_update_req_param_t u = {};
+  u.scan_channels = 1UL << ch;
+  u.scan_duration = 0xFE;   // = Kanalwechsel
+  u.dst_addr = dst;
+  esp_zb_zdo_mgmt_nwk_update_req(&u, [](const esp_zb_zdo_mgmt_update_notify_t *, void *) {}, nullptr);
+}
+uint32_t s_chan_try_ms = 0;
+uint8_t s_chan_tries = 0;
+void chan_tick() {   // alle 5 s aus loop()
+  if (!s_ch_want || esp_zb_get_current_channel() == s_ch_want) {
+    s_chan_tries = 0;
+    return;
+  }
+  if (s_chan_tries >= 5 || (s_chan_try_ms && millis() - s_chan_try_ms < 20000)) return;
+  s_chan_try_ms = millis();
+  s_chan_tries++;
+  chan_req(s_ch_want, 0x0000);
+}
+
+void txp_apply() {
+  if (s_txp != 127) esp_zb_set_tx_power(s_txp);
+}
+
+// ---------------------------------------------------------------- Funk-Diagnose
+uint32_t s_tx_fail = 0, s_nwk_err = 0, s_unavail = 0;   // Zaehler seit dem Start (Befehl "info")
+
+bool nb_find(uint16_t nwk, esp_zb_nwk_neighbor_info_t &out) {   // Eintrag der Nachbartabelle (nur direkte Nachbarn)
+  esp_zb_nwk_info_iterator_t it = ESP_ZB_NWK_INFO_ITERATOR_INIT;
+  while (esp_zb_nwk_get_next_neighbor(&it, &out) == ESP_OK)
+    if (out.short_addr == nwk) return true;
+  return false;
+}
+// Nachricht von einem Geraet empfangen: Zeitpunkt und Funkguete merken
+void heard(uint16_t nwk, uint16_t cl) {
+  Dev *d = find_nwk(nwk);
+  if (!d) return;
+  uint32_t now = millis();
+  d->seen_ms = now;
+  d->heard = true;
+  if (d->ping_miss >= 3) send_msg("log", "%s antwortet wieder", ieee_str(d->ieee).c_str());
+  d->ping_miss = 0;
+  d->poll_miss = 0;
+  if (cl == 0x0B04 || cl == 0x0702) d->meter_ms = now;
+  esp_zb_nwk_neighbor_info_t nb;
+  if (nb_find(nwk, nb)) {
+    d->lqi = nb.lqi;
+    d->rssi = nb.rssi;
+  }
+}
+
+// ---------------------------------------------------------------- Anfragen nacheinander (statt als Schwall)
+// Binden, Melden einrichten, Zustaende lesen: eine Anfrage alle STEP_MS – einfache Geraete (Tuya) verschlucken sonst
+// einen Teil, und der Puffer des Stacks laeuft nicht voll. Nur im Zigbee-Task bzw. unter esp_zb_lock benutzen.
+constexpr uint32_t STEP_MS = 250;
+std::deque<std::function<void()>> s_steps;
+bool s_steps_run = false;
+void step_alarm(uint8_t) {
+  if (s_steps.empty()) {
+    s_steps_run = false;
+    return;
+  }
+  std::function<void()> f = std::move(s_steps.front());
+  s_steps.pop_front();
+  f();
+  if (s_steps.empty()) s_steps_run = false;
+  else esp_zb_scheduler_alarm(step_alarm, 0, STEP_MS);
+}
+void step_add(std::function<void()> f) {
+  if (s_steps.size() >= 160) return;   // Schutz: nie unbegrenzt wachsen
+  s_steps.push_back(std::move(f));
+  if (!s_steps_run) {
+    s_steps_run = true;
+    esp_zb_scheduler_alarm(step_alarm, 0, STEP_MS);
+  }
+}
+
+// ---------------------------------------------------------------- Schalten geordnet
+// Hoert das Modul die Bestaetigung eines Geraets nicht, wiederholt der Stack den Befehl sekundenlang. Folgt in der Zeit
+// ein zweiter Befehl, kommen beide verspaetet und in falscher Reihenfolge an (gemessen: EIN vom Anfang trifft nach dem
+// spaeteren AUS ein). Deshalb je Geraet/Endpunkt: ein Befehl zur Zeit, waehrenddessen zaehlt nur der LETZTE Wunsch,
+// bei Fehler bis zu zwei Wiederholungen (nicht bei "Umschalten" – das waere doppelt). Nur im Zigbee-Task bzw. unter
+// esp_zb_lock benutzen.
+bool s_diag = false;   // {"c":"diag","on":true} meldet jede eingehende Zigbee-Nachricht (Fehlersuche)
+struct SwJob {
+  uint16_t nwk = 0;
+  uint8_t ep = 0, cmd = 0, tsn = 0, tries = 0;
+  int8_t next = -1;          // naechster Wunsch (-1 = keiner)
+  bool busy = false, wait = false;
+  uint32_t sent_ms = 0, due_ms = 0;
+};
+constexpr uint32_t SW_TIMEOUT_MS = 3000;   // keine Rueckmeldung vom Stack: als erledigt ansehen
+std::vector<SwJob> s_sw;
+void sw_alarm(uint8_t i);
+void sw_send(uint8_t i) {
+  SwJob &j = s_sw[i];
+  esp_zb_zcl_on_off_cmd_t o = {};
+  o.zcl_basic_cmd.dst_addr_u.addr_short = j.nwk;
+  o.zcl_basic_cmd.dst_endpoint = j.ep;
+  o.zcl_basic_cmd.src_endpoint = COORD_EP;
+  o.address_mode = ESP_ZB_APS_ADDR_MODE_16_ENDP_PRESENT;
+  o.on_off_cmd_id = j.cmd;
+  j.tsn = esp_zb_zcl_on_off_cmd_req(&o);
+  j.busy = true;
+  j.wait = false;
+  j.sent_ms = millis();
+  esp_zb_scheduler_alarm(sw_alarm, i, SW_TIMEOUT_MS);
+}
+void sw_finish(uint8_t i, bool ok) {
+  SwJob &j = s_sw[i];
+  if (s_diag) LOGZ("Schalten 0x%04x: Befehl %u %s nach %u ms%s", j.nwk, j.cmd, ok ? "gesendet" : "NICHT bestaetigt",
+                   (unsigned)(millis() - j.sent_ms), j.next >= 0 ? ", neuer Wunsch wartet" : "");
+  uint32_t delay_ms = 0;
+  if (j.next >= 0) {   // inzwischen neu geschaltet: der neue Wunsch ersetzt den alten (auch nach einem Fehler)
+    j.cmd = (uint8_t)j.next;
+    j.next = -1;
+    j.tries = 0;
+    delay_ms = 80;
+  } else if (!ok && j.cmd != 0x02 && j.tries < 2) {
+    j.tries++;
+    delay_ms = 400;
+  } else {
+    j.busy = false;
+    if (!ok) LOGZ("Schalten: 0x%04x hat den Befehl nicht bestaetigt (%u Versuche)", j.nwk, j.tries + 1);
+    return;
+  }
+  j.wait = true;
+  j.due_ms = millis() + delay_ms;
+  esp_zb_scheduler_alarm(sw_alarm, i, delay_ms);
+}
+void sw_alarm(uint8_t i) {
+  if (i >= s_sw.size() || !s_sw[i].busy) return;
+  SwJob &j = s_sw[i];
+  if (j.wait) {
+    if ((int32_t)(millis() - j.due_ms) >= 0) sw_send(i);
+  } else if (millis() - j.sent_ms >= SW_TIMEOUT_MS - 50) {
+    sw_finish(i, true);   // der Stack hat nichts gemeldet
+  }
+}
+// Rueckmeldung des Stacks zu einem gesendeten Befehl (send_status_cb)
+void sw_status(uint16_t nwk, uint8_t tsn, bool ok) {
+  for (size_t i = 0; i < s_sw.size(); i++)
+    if (s_sw[i].busy && !s_sw[i].wait && s_sw[i].nwk == nwk && s_sw[i].tsn == tsn) {
+      sw_finish((uint8_t)i, ok);
+      return;
+    }
+}
+// cmd: 0 = Aus, 1 = Ein, 2 = Umschalten
+void switch_req(uint16_t nwk, uint8_t ep, uint8_t cmd) {
+  int slot = -1;
+  for (size_t i = 0; i < s_sw.size(); i++) {
+    if (s_sw[i].nwk == nwk && s_sw[i].ep == ep) {
+      if (s_sw[i].busy) {
+        s_sw[i].next = (int8_t)cmd;   // laeuft noch: nur der letzte Wunsch zaehlt
+        return;
+      }
+      slot = (int)i;
+      break;
+    }
+    if (!s_sw[i].busy && slot < 0) slot = (int)i;
+  }
+  if (slot < 0 || (s_sw[slot].nwk != nwk || s_sw[slot].ep != ep)) {
+    if (s_sw.size() < 32) {
+      s_sw.emplace_back();
+      slot = (int)s_sw.size() - 1;
+    }
+    if (slot < 0) return;   // 32 Geraete gleichzeitig am Schalten – kommt nicht vor
+  }
+  SwJob &j = s_sw[slot];
+  j.nwk = nwk;
+  j.ep = ep;
+  j.cmd = cmd;
+  j.tries = 0;
+  j.next = -1;
+  sw_send((uint8_t)slot);
+}
+
 void load_devs() {
   Preferences p;
   if (!p.begin("zbh2", true)) return;
@@ -322,6 +550,7 @@ void load_devs() {
       d.eps.push_back(e);
     }
     d.rec = drv_find(d.mf.c_str(), d.model.c_str());   // Treiberliste ist schon geladen (setup)
+    d.seen_ms = d.ping_ms = millis();
     s_devs.push_back(d);
   }
   p.end();
@@ -413,14 +642,66 @@ size_t s_cur_i = 0;
 void start_next();
 void finish_job(uint8_t gen);
 
+struct Rep {
+  uint16_t cl, at;
+  uint8_t type;
+  uint16_t min, max;
+  uint32_t change;
+};
+void do_bind(const uint8_t *ieee, uint16_t nwk, uint8_t ep, uint16_t cl) {
+  esp_zb_ieee_addr_t me;
+  esp_zb_get_long_address(me);
+  esp_zb_zdo_bind_req_param_t b = {};
+  memcpy(b.src_address, ieee, 8);
+  b.src_endp = ep;
+  b.cluster_id = cl;
+  b.dst_addr_mode = ESP_ZB_ZDO_BIND_DST_ADDR_MODE_64_BIT_EXTENDED;
+  memcpy(b.dst_address_u.addr_long, me, 8);
+  b.dst_endp = COORD_EP;
+  b.req_dst_addr = nwk;
+  esp_zb_zdo_device_bind_req(
+      &b,
+      [](esp_zb_zdp_status_t st, void *ctx) {   // ohne Bindung meldet das Geraet spaeter nichts von selbst
+        uint32_t x = (uint32_t)(uintptr_t)ctx;
+        if (st != ESP_ZB_ZDP_STATUS_SUCCESS)
+          LOGZ("Binden fehlgeschlagen: 0x%04x Cluster 0x%04x (Status 0x%02x) – \"setup\" wiederholt es", (unsigned)(x >> 16),
+               (unsigned)(x & 0xFFFF), (unsigned)st);
+      },
+      (void *)(uintptr_t)(((uint32_t)nwk << 16) | cl));
+}
+void do_report(uint16_t nwk, uint8_t ep, const Rep &r) {
+  uint32_t change = r.change;
+  esp_zb_zcl_config_report_record_t rec = {};
+  rec.direction = ESP_ZB_ZCL_REPORT_DIRECTION_SEND;
+  rec.attributeID = r.at;
+  rec.attrType = r.type;
+  rec.min_interval = r.min;
+  rec.max_interval = r.max;
+  rec.reportable_change = &change;
+  esp_zb_zcl_config_report_cmd_t c = {};
+  c.zcl_basic_cmd.dst_addr_u.addr_short = nwk;
+  c.zcl_basic_cmd.dst_endpoint = ep;
+  c.zcl_basic_cmd.src_endpoint = COORD_EP;
+  c.address_mode = ESP_ZB_APS_ADDR_MODE_16_ENDP_PRESENT;
+  c.clusterID = r.cl;
+  c.record_number = 1;
+  c.record_field = &rec;
+  esp_zb_zcl_config_report_cmd_req(&c);
+}
+void do_read(uint16_t nwk, uint8_t ep, uint16_t cl, uint16_t *at, uint8_t n) {   // "at" muss bestehen bleiben (static)
+  esp_zb_zcl_read_attr_cmd_t r = {};
+  r.zcl_basic_cmd.dst_addr_u.addr_short = nwk;
+  r.zcl_basic_cmd.dst_endpoint = ep;
+  r.zcl_basic_cmd.src_endpoint = COORD_EP;
+  r.address_mode = ESP_ZB_APS_ADDR_MODE_16_ENDP_PRESENT;
+  r.clusterID = cl;
+  r.attr_number = n;
+  r.attr_field = at;
+  esp_zb_zcl_read_attr_cmd_req(&r);
+}
+
+// Standard-Cluster an den Koordinator binden und Meldungen einrichten – als einzelne Schritte nacheinander
 void bind_and_report(const Dev &d) {
-  // Standard-Cluster an den Koordinator binden und Meldungen einrichten (Treiber koennen das spaeter verfeinern)
-  struct Rep {
-    uint16_t cl, at;
-    uint8_t type;
-    uint16_t min, max;
-    uint32_t change;
-  };
   static const Rep REPS[] = {
       {0x0006, 0x0000, 0x10, 0, 600, 0},       // Ein/Aus
       {0x0008, 0x0000, 0x20, 1, 600, 1},       // Helligkeit
@@ -428,53 +709,23 @@ void bind_and_report(const Dev &d) {
       {0x0405, 0x0000, 0x21, 10, 600, 50},     // Feuchte 0,01 %
       {0x0001, 0x0021, 0x20, 3600, 21600, 2},  // Batterie 0,5 %
   };
-  esp_zb_ieee_addr_t me;
-  esp_zb_get_long_address(me);
+  std::array<uint8_t, 8> ie;
+  memcpy(ie.data(), d.ieee, 8);
+  uint16_t nwk = d.nwk;
   for (auto &e : d.eps)   // Fernbedienungen/Taster: Ausgangs-Cluster binden, damit Tastendruecke beim Koordinator ankommen
     for (uint16_t cl : {(uint16_t)0x0006, (uint16_t)0x0008, (uint16_t)0x0300, (uint16_t)0x0005}) {
       if (std::find(e.out.begin(), e.out.end(), cl) == e.out.end()) continue;
-      esp_zb_zdo_bind_req_param_t b = {};
-      memcpy(b.src_address, d.ieee, 8);
-      b.src_endp = e.ep;
-      b.cluster_id = cl;
-      b.dst_addr_mode = ESP_ZB_ZDO_BIND_DST_ADDR_MODE_64_BIT_EXTENDED;
-      memcpy(b.dst_address_u.addr_long, me, 8);
-      b.dst_endp = COORD_EP;
-      b.req_dst_addr = d.nwk;
-      esp_zb_zdo_device_bind_req(&b, [](esp_zb_zdp_status_t, void *) {}, nullptr);
+      uint8_t ep = e.ep;
+      step_add([=] { do_bind(ie.data(), nwk, ep, cl); });
     }
-  for (auto &e : d.eps) {
+  for (auto &e : d.eps)
     for (auto &r : REPS) {
       if (std::find(e.in.begin(), e.in.end(), r.cl) == e.in.end()) continue;
-      esp_zb_zdo_bind_req_param_t b = {};
-      memcpy(b.src_address, d.ieee, 8);
-      b.src_endp = e.ep;
-      b.cluster_id = r.cl;
-      b.dst_addr_mode = ESP_ZB_ZDO_BIND_DST_ADDR_MODE_64_BIT_EXTENDED;
-      memcpy(b.dst_address_u.addr_long, me, 8);
-      b.dst_endp = COORD_EP;
-      b.req_dst_addr = d.nwk;
-      esp_zb_zdo_device_bind_req(&b, [](esp_zb_zdp_status_t, void *) {}, nullptr);
-
-      uint32_t change = r.change;
-      esp_zb_zcl_config_report_record_t rec = {};
-      rec.direction = ESP_ZB_ZCL_REPORT_DIRECTION_SEND;
-      rec.attributeID = r.at;
-      rec.attrType = r.type;
-      rec.min_interval = r.min;
-      rec.max_interval = r.max;
-      rec.reportable_change = &change;
-      esp_zb_zcl_config_report_cmd_t c = {};
-      c.zcl_basic_cmd.dst_addr_u.addr_short = d.nwk;
-      c.zcl_basic_cmd.dst_endpoint = e.ep;
-      c.zcl_basic_cmd.src_endpoint = COORD_EP;
-      c.address_mode = ESP_ZB_APS_ADDR_MODE_16_ENDP_PRESENT;
-      c.clusterID = r.cl;
-      c.record_number = 1;
-      c.record_field = &rec;
-      esp_zb_zcl_config_report_cmd_req(&c);
+      uint8_t ep = e.ep;
+      const Rep *rp = &r;
+      step_add([=] { do_bind(ie.data(), nwk, ep, rp->cl); });
+      step_add([=] { do_report(nwk, ep, *rp); });
     }
-  }
 }
 
 // Schaltzustand, Helligkeit und Farbe abfragen (nach dem Anlernen und auf Befehl "refresh" – Meldungen kommen sonst
@@ -487,19 +738,83 @@ void read_states(const Dev &d) {
     uint8_t n;
   };
   static const Q QS[] = {{0x0006, A_ONOFF, 1}, {0x0008, A_LEVEL, 1}, {0x0300, A_COLOR, 4}};
+  uint16_t nwk = d.nwk;
   for (auto &e : d.eps)
     for (auto &q : QS) {
       if (std::find(e.in.begin(), e.in.end(), q.cl) == e.in.end()) continue;
-      esp_zb_zcl_read_attr_cmd_t r = {};
-      r.zcl_basic_cmd.dst_addr_u.addr_short = d.nwk;
-      r.zcl_basic_cmd.dst_endpoint = e.ep;
-      r.zcl_basic_cmd.src_endpoint = COORD_EP;
-      r.address_mode = ESP_ZB_APS_ADDR_MODE_16_ENDP_PRESENT;
-      r.clusterID = q.cl;
-      r.attr_number = q.n;
-      r.attr_field = q.at;
-      esp_zb_zcl_read_attr_cmd_req(&r);
+      uint8_t ep = e.ep;
+      const Q *qp = &q;
+      step_add([=] { do_read(nwk, ep, qp->cl, qp->at, qp->n); });
     }
+}
+
+// Regelmaessig (aus loop(), unter esp_zb_lock): Messwerte abfragen, die das Geraet nicht von selbst meldet, und
+// Geraete am Netz ansprechen, von denen lange nichts kam (haelt den Funkweg frisch, zeigt "antwortet nicht")
+void poll_tick() {
+  if (!s_ready || s_busy) return;
+  static uint16_t A_EL[] = {0x0505, 0x0508, 0x050B}, A_MET[] = {0x0000}, A_ONOFF[] = {0x0000}, A_BASIC[] = {0x0000};
+  uint32_t now = millis();
+  for (auto &d : s_devs) {
+    if (!d.done) continue;
+    bool battery = false, el = false, met = false, onoff = false;
+    uint8_t ep_el = 0, ep_met = 0, ep_onoff = 0;
+    for (auto &e : d.eps)
+      for (uint16_t c : e.in) {
+        if (c == 0x0001) battery = true;
+        else if (c == 0x0B04 && !el) el = true, ep_el = e.ep;
+        else if (c == 0x0702 && !met) met = true, ep_met = e.ep;
+        else if (c == 0x0006 && !onoff) onoff = true, ep_onoff = e.ep;
+      }
+    if (battery || !(el || met || onoff)) continue;   // Batteriegeraete schlafen – nie von uns aus ansprechen
+    uint16_t nwk = d.nwk;
+    uint32_t every = d.poll_miss >= 3 ? 300000UL : s_poll_s * 1000UL;   // antwortet nicht: nur noch alle 5 min
+    if (s_poll_s && (el || met) && now - d.meter_ms > every && now - d.poll_ms > every) {
+      d.poll_ms = now;
+      if (d.poll_miss < 255) d.poll_miss++;
+      if (el) step_add([=] { do_read(nwk, ep_el, 0x0B04, A_EL, 3); });
+      if (met) step_add([=] { do_read(nwk, ep_met, 0x0702, A_MET, 1); });
+    }
+    if (now - d.seen_ms > 300000UL && now - d.ping_ms > 300000UL) {
+      d.ping_ms = now;
+      if (d.ping_miss < 255) d.ping_miss++;
+      if (d.ping_miss == 3)
+        LOGZ("%s antwortet nicht (seit %u min nichts gehoert)", ieee_str(d.ieee).c_str(), (unsigned)((now - d.seen_ms) / 60000));
+      uint8_t ep = onoff ? ep_onoff : d.eps[0].ep;
+      if (onoff) step_add([=] { do_read(nwk, ep, 0x0006, A_ONOFF, 1); });
+      else step_add([=] { do_read(nwk, ep, 0x0000, A_BASIC, 1); });
+    }
+  }
+}
+
+// Nachbartabelle und Funkwerte der Geraete ins Protokoll (Befehl "nb")
+void send_neighbors() {
+  esp_zb_nwk_info_iterator_t it = ESP_ZB_NWK_INFO_ITERATOR_INIT;
+  esp_zb_nwk_neighbor_info_t nb;
+  int n = 0;
+  while (esp_zb_nwk_get_next_neighbor(&it, &nb) == ESP_OK) {
+    n++;
+    static const char *REL[] = {"Elternteil", "Kind", "Nachbar", "unbekannt", "frueheres Kind", "Kind (nicht angemeldet)"};
+    char rs[16] = "unbekannt";   // 127 = der Stack hat noch keinen Wert
+    if (nb.rssi != 127) snprintf(rs, sizeof(rs), "%d dBm", nb.rssi);
+    LOGZ("Nachbar 0x%04x %s: %s, %s, LQI %u, RSSI %s, Alter %u, Kosten %u", nb.short_addr, ieee_str(nb.ieee_addr).c_str(),
+         nb.device_type == 1 ? "Router" : nb.device_type == 2 ? "Endgeraet" : "Koordinator",
+         nb.relationship < 6 ? REL[nb.relationship] : "?", nb.lqi, rs, nb.age, nb.outgoing_cost);
+  }
+  if (!n) LOGZ("Nachbartabelle leer – das Modul hoert kein einziges Geraet");
+  uint32_t now = millis();
+  for (auto &d : s_devs) {
+    if (!d.heard)
+      LOGZ("Geraet 0x%04x %s: seit dem Start nichts gehoert (%u s)%s", d.nwk, ieee_str(d.ieee).c_str(), (unsigned)(now / 1000),
+           d.ping_miss ? ", Abfragen ohne Antwort" : "");
+    else
+      LOGZ("Geraet 0x%04x %s: gehoert vor %u s, LQI %u, RSSI %d dBm, Abfragen ohne Antwort: %u", d.nwk,
+           ieee_str(d.ieee).c_str(), (unsigned)((now - d.seen_ms) / 1000), d.lqi, d.rssi, d.ping_miss);
+  }
+  int8_t txp = 0;
+  esp_zb_get_tx_power(&txp);
+  LOGZ("Kanal %d, Sendeleistung %d dBm, Sendefehler %u, Netzfehler %u, nicht erreichbar %u, wartende Anfragen %u",
+       esp_zb_get_current_channel(), txp, (unsigned)s_tx_fail, (unsigned)s_nwk_err, (unsigned)s_unavail,
+       (unsigned)s_steps.size());
 }
 
 void finish_alarm(uint8_t gen) { finish_job(gen); }
@@ -520,12 +835,22 @@ void finish_job(uint8_t gen) {
     if (d->done) {
       bind_and_report(*d);
       read_states(*d);   // gleich den Zustand holen, damit Kachel und Geraet uebereinstimmen
-      esp_zb_ieee_addr_t me;
-      esp_zb_get_long_address(me);
+      std::array<uint8_t, 8> ie;
+      memcpy(ie.data(), d->ieee, 8);
       for (auto &e : d->eps)   // Alarmmelder: Koordinator als Zentrale eintragen (IAS_CIE_Address)
-        if (std::find(e.in.begin(), e.in.end(), 0x0500) != e.in.end()) write_attr(d, e.ep, 0x0500, 0x0010, 0xF0, me, 8);
+        if (std::find(e.in.begin(), e.in.end(), 0x0500) != e.in.end()) {
+          uint8_t ep = e.ep;
+          step_add([=] {
+            esp_zb_ieee_addr_t me;
+            esp_zb_get_long_address(me);
+            if (Dev *x = find_ieee(ie.data())) write_attr(x, ep, 0x0500, 0x0010, 0xF0, me, 8);
+          });
+        }
       ZbdRecord r;
-      if (drv_record(rec, r) && (r.flags & ZBD_F_TUYA)) tuya_query(*d);   // alle Datenpunkte einmal abfragen
+      if (drv_record(rec, r) && (r.flags & ZBD_F_TUYA))   // alle Datenpunkte einmal abfragen
+        step_add([=] {
+          if (Dev *x = find_ieee(ie.data())) tuya_query(*x);
+        });
     }
     save_devs();
     send_dev(*d);
@@ -658,7 +983,6 @@ void on_announce(uint16_t nwk, const uint8_t *ieee) {
 
 // Jede eingehende ZCL-Nachricht, bevor der Stack sie verarbeitet. Fuer die Fehlersuche ("diag") und als zweiter Weg
 // fuer Tastendruecke (Ein/Aus, Helligkeit, Farbe, Szenen), falls der Stack sie nicht als privilegierten Befehl liefert.
-bool s_diag = false;   // {"c":"diag","on":true} meldet jede eingehende Zigbee-Nachricht (Fehlersuche)
 bool raw_cb(uint8_t bufid) {
   zb_zcl_parsed_hdr_t *h = ZB_BUF_GET_PARAM(bufid, zb_zcl_parsed_hdr_t);
   if (!h) return false;
@@ -666,11 +990,15 @@ bool raw_cb(uint8_t bufid) {
   uint8_t sep = h->addr_data.common_data.src_endpoint, dep = h->addr_data.common_data.dst_endpoint;
   const uint8_t *pl = (const uint8_t *)zb_buf_begin(bufid);
   uint16_t n = (uint16_t)zb_buf_len(bufid);
+  heard(src, h->cluster_id);
   if (s_diag) {
     char hex[3 * 12 + 1] = "";
     for (int i = 0; i < n && i < 12; i++) snprintf(hex + 3 * i, 4, "%02x ", pl[i]);
-    LOGZ("Roh: 0x%04x ep%u -> ep%u, Cluster 0x%04x, Befehl 0x%02x %s%s, %u Byte: %s", src, sep, dep, h->cluster_id,
-         h->cmd_id, h->is_common_command ? "allgemein" : "Cluster", h->cmd_direction ? " (an Client)" : "", n, hex);
+    esp_zb_nwk_neighbor_info_t nb;
+    bool direct = nb_find(src, nb);
+    LOGZ("Roh: 0x%04x ep%u -> ep%u, Cluster 0x%04x, Befehl 0x%02x %s%s, LQI %d, RSSI %d, %u Byte: %s", src, sep, dep,
+         h->cluster_id, h->cmd_id, h->is_common_command ? "allgemein" : "Cluster", h->cmd_direction ? " (an Client)" : "",
+         direct ? nb.lqi : -1, direct ? nb.rssi : 0, n, hex);
   }
   uint16_t cl = h->cluster_id;
   if (!h->is_common_command && (cl == 0x0006 || cl == 0x0008 || cl == 0x0300 || cl == 0x0005) &&
@@ -757,10 +1085,33 @@ esp_err_t action_cb(esp_zb_core_action_callback_id_t id, const void *msg) {
       if (p.size()) send_state(d, j);
       break;
     }
+    case ESP_ZB_CORE_CMD_REPORT_CONFIG_RESP_CB_ID: {   // Antwort auf "Melden einrichten"
+      auto *m = (const esp_zb_zcl_cmd_config_report_resp_message_t *)msg;
+      for (auto *v = m->variables; v; v = v->next)
+        if (v->status != ESP_ZB_ZCL_STATUS_SUCCESS)
+          LOGZ("Melden einrichten abgelehnt: 0x%04x Cluster 0x%04x Attribut 0x%04x (Status 0x%02x)",
+               m->info.src_address.u.short_addr, m->info.cluster, v->attribute_id, (unsigned)v->status);
+      break;
+    }
+    case ESP_ZB_CORE_CMD_DEFAULT_RESP_CB_ID: {   // Geraet lehnt einen Befehl ab (nur in der Diagnose)
+      auto *m = (const esp_zb_zcl_cmd_default_resp_message_t *)msg;
+      if (s_diag && m->status_code != ESP_ZB_ZCL_STATUS_SUCCESS)
+        LOGZ("0x%04x lehnt Befehl 0x%02x im Cluster 0x%04x ab (Status 0x%02x)", m->info.src_address.u.short_addr,
+             m->resp_to_cmd, m->info.cluster, (unsigned)m->status_code);
+      break;
+    }
     default:
       break;
   }
   return ESP_OK;
+}
+
+// Ergebnis jedes gesendeten Befehls: Fehler zaehlen (Befehl "info"/"nb"), Einzelheiten nur in der Diagnose
+void send_status_cb(esp_zb_zcl_command_send_status_message_t m) {
+  sw_status(m.dst_addr.u.short_addr, m.tsn, m.status == ESP_OK);
+  if (m.status == ESP_OK) return;
+  s_tx_fail++;
+  if (s_diag) LOGZ("Senden an 0x%04x fehlgeschlagen (%s)", m.dst_addr.u.short_addr, esp_err_to_name(m.status));
 }
 
 void form_network() {
@@ -788,12 +1139,14 @@ extern "C" void esp_zb_app_signal_handler(esp_zb_app_signal_t *s) {
         form_network();
       } else {
         s_ready = true;
+        txp_apply();
         LOGZ("Zigbee-Netz bereit: PAN 0x%04x, Kanal %d", esp_zb_get_pan_id(), esp_zb_get_current_channel());
       }
       break;
     case ESP_ZB_BDB_SIGNAL_FORMATION:
       if (err == ESP_OK) {
         s_ready = true;
+        txp_apply();
         LOGZ("Zigbee-Netz gebildet: PAN 0x%04x, Kanal %d", esp_zb_get_pan_id(), esp_zb_get_current_channel());
       } else {
         send_msg("err", "Netzbildung fehlgeschlagen (%s), neuer Versuch", esp_err_to_name(err));
@@ -827,6 +1180,40 @@ extern "C" void esp_zb_app_signal_handler(esp_zb_app_signal_t *s) {
       j["t"] = "open";
       j["s"] = sec;
       send(j);
+      break;
+    }
+    case ESP_ZB_NWK_SIGNAL_DEVICE_ASSOCIATED: {   // Geraet hat sich per Funk angemeldet (vor dem Schluesseltausch)
+      auto *a = (esp_zb_nwk_signal_device_associated_params_t *)esp_zb_app_signal_get_params(p);
+      if (a) LOGZ("Anlernen: %s hat sich angemeldet, Schluessel wird uebertragen", ieee_str(a->device_addr).c_str());
+      break;
+    }
+    case ESP_ZB_ZDO_SIGNAL_DEVICE_UPDATE: {
+      auto *u = (esp_zb_zdo_signal_device_update_params_t *)esp_zb_app_signal_get_params(p);
+      if (u) LOGZ("Anlernen: %s (0x%04x) Stand %u, Entscheidung %u", ieee_str(u->long_addr).c_str(), u->short_addr, u->status,
+                  u->tc_action);
+      break;
+    }
+    case ESP_ZB_ZDO_SIGNAL_DEVICE_AUTHORIZED: {
+      auto *u = (esp_zb_zdo_signal_device_authorized_params_t *)esp_zb_app_signal_get_params(p);
+      if (u) LOGZ("Anlernen: %s (0x%04x) %s (Art %u, Status %u)", ieee_str(u->long_addr).c_str(), u->short_addr,
+                  u->authorization_status == 0 ? "angenommen" : "NICHT angenommen", u->authorization_type,
+                  u->authorization_status);
+      break;
+    }
+    case ESP_ZB_NLME_STATUS_INDICATION: {   // Netzfehler (kein Weg, Zustellung gescheitert …)
+      auto *n = (esp_zb_zdo_signal_nwk_status_indication_params_t *)esp_zb_app_signal_get_params(p);
+      s_nwk_err++;
+      if (s_diag && n) LOGZ("Netzfehler 0x%02x bei 0x%04x", n->status, n->network_addr);
+      break;
+    }
+    case ESP_ZB_ZDO_DEVICE_UNAVAILABLE: {   // Stack hat ein Geraet mehrfach nicht erreicht
+      auto *u = (esp_zb_zdo_device_unavailable_params_t *)esp_zb_app_signal_get_params(p);
+      s_unavail++;
+      static uint32_t last = 0;
+      if (u && (s_diag || !last || millis() - last > 60000)) {
+        last = millis();
+        LOGZ("Nicht erreichbar: 0x%04x %s", u->short_addr, ieee_str(u->long_addr).c_str());
+      }
       break;
     }
     default:
@@ -876,6 +1263,17 @@ void send_info() {
   } else {
     dv["err"] = s_drv_err;
   }
+  if (s_ready) {
+    int8_t txp = 0;
+    esp_zb_get_tx_power(&txp);
+    j["txp"] = txp;   // Sendeleistung in dBm
+  }
+  j["poll"] = s_poll_s;
+  j["chw"] = s_ch_want;   // gewuenschter Kanal (0 = automatisch)
+  j["tx_fail"] = s_tx_fail;   // Zaehler seit dem Start: Senden gescheitert, Netzfehler, Geraet nicht erreichbar
+  j["nwk_err"] = s_nwk_err;
+  j["unav"] = s_unavail;
+  j["up"] = millis() / 1000;
   j["heap"] = ESP.getFreeHeap();         // freier RAM (Byte)
   j["heap_min"] = ESP.getMinFreeHeap();  // Tiefstwert seit dem Start
   j["heap_blk"] = ESP.getMaxAllocHeap(); // groesster zusammenhaengender Block
@@ -955,14 +1353,8 @@ void handle(const char *line) {
     uint16_t nwk;
     uint8_t ep;
     if (target(c, nwk, ep)) {
-      esp_zb_zcl_on_off_cmd_t o = {};
-      o.zcl_basic_cmd.dst_addr_u.addr_short = nwk;
-      o.zcl_basic_cmd.dst_endpoint = ep;
-      o.zcl_basic_cmd.src_endpoint = COORD_EP;
-      o.address_mode = ESP_ZB_APS_ADDR_MODE_16_ENDP_PRESENT;
       int v = c["v"] | 2;
-      o.on_off_cmd_id = v == 0 ? 0x00 : v == 1 ? 0x01 : 0x02;   // Aus / Ein / Umschalten
-      esp_zb_zcl_on_off_cmd_req(&o);
+      switch_req(nwk, ep, v == 0 ? 0x00 : v == 1 ? 0x01 : 0x02);   // Aus / Ein / Umschalten
     }
   } else if (!strcmp(cmd, "level")) {
     uint16_t nwk;
@@ -1068,10 +1460,92 @@ void handle(const char *line) {
     Dev *d = ieee_parse(c["ieee"] | "", ieee) ? find_ieee(ieee) : nullptr;
     if (!d) send_msg("err", "Geraet unbekannt");
     else send_drv(ieee_str(d->ieee).c_str(), drv_find(d->mf.c_str(), d->model.c_str()));
+  } else if (!strcmp(cmd, "scan")) {   // Funkpegel aller Kanaele messen (zeigt WLAN/Stoerer und ob der Empfaenger arbeitet)
+    LOGZ("Kanalmessung laeuft (einige Sekunden) ...");
+    esp_zb_zdo_energy_detect_request(ESP_ZB_TRANSCEIVER_ALL_CHANNELS_MASK, 4,
+                                     [](esp_zb_zdp_status_t st, uint16_t n, esp_zb_energy_detect_channel_info_t *ci) {
+                                       if (st != ESP_ZB_ZDP_STATUS_SUCCESS || !ci) {
+                                         LOGZ("Kanalmessung fehlgeschlagen (Status 0x%02x)", (unsigned)st);
+                                         return;
+                                       }
+                                       char b[150] = "";
+                                       size_t o = 0;
+                                       for (uint16_t i = 0; i < n && o < sizeof(b) - 10; i++)
+                                         o += snprintf(b + o, sizeof(b) - o, "%u:%d ", ci[i].channel_number,
+                                                       ci[i].energy_detected);
+                                       LOGZ("Pegel je Kanal (dBm, eigener Kanal %d): %s", esp_zb_get_current_channel(), b);
+                                     });
+  } else if (!strcmp(cmd, "nb")) {   // Nachbartabelle + Funkwerte je Geraet ins Protokoll
+    send_neighbors();
+  } else if (!strcmp(cmd, "setup")) {   // {"c":"setup"[,"ieee":…]}: Binden + Melden einrichten wiederholen, Zustand lesen
+    std::string one = c["ieee"] | "";
+    int n = 0;
+    for (auto &d : s_devs)
+      if (d.done && (one.empty() || one == ieee_str(d.ieee))) {
+        bind_and_report(d);
+        read_states(d);
+        n++;
+      }
+    LOGZ("Einrichten wiederholt fuer %d Geraet(e), %u Anfragen warten", n, (unsigned)s_steps.size());
+  } else if (!strcmp(cmd, "channel")) {   // {"c":"channel","ch":11..26}: Kanal wechseln, Geraete ziehen mit (Beta)
+    int ch = c["ch"] | 0;
+    if (!s_ready) {
+      send_msg("err", "Netz noch nicht bereit");
+    } else if (ch == 0 && !c["ch"].isNull()) {   // 0 = automatisch: nur die Vorgabe fuer ein neues Netz loeschen
+      s_ch_want = 0;
+      cfg_save();
+      LOGZ("Kanalwahl automatisch (gilt, wenn das Netz neu gebildet wird); Kanal bleibt %d", esp_zb_get_current_channel());
+    } else if (ch < 11 || ch > 26) {
+      LOGZ("Kanal %d (11..26). Neben WLAN-Kanal 1/6/11 sind 15, 20 und 25 am ruhigsten", esp_zb_get_current_channel());
+    } else if (ch == esp_zb_get_current_channel()) {
+      s_ch_want = (uint8_t)ch;
+      cfg_save();
+      LOGZ("Kanal ist schon %d", ch);
+    } else {
+      s_ch_want = (uint8_t)ch;   // merken: ein neu gebildetes Netz nimmt denselben Kanal
+      cfg_save();
+      chan_req((uint8_t)ch, 0xFFFD);   // an alle Geraete, die dauernd empfangen
+      s_chan_tries = 0;
+      s_chan_try_ms = millis();        // chan_tick wartet so lange
+      esp_zb_scheduler_alarm([](uint8_t want) { chan_req(want, 0x0000); }, (uint8_t)ch, 4000);   // dann das Modul selbst
+      LOGZ("Kanalwechsel %d -> %d angefordert, Ergebnis in 15 s", esp_zb_get_current_channel(), ch);
+      esp_zb_scheduler_alarm([](uint8_t want) {
+        int now = esp_zb_get_current_channel();
+        if (now == want) LOGZ("Kanal ist jetzt %d", now);
+        else LOGZ("Kanal ist weiter %d (gewuenscht %d) – Wechsel hat nicht geklappt", now, (int)want);
+      }, (uint8_t)ch, 15000);
+    }
+  } else if (!strcmp(cmd, "txpower")) {   // {"c":"txpower","v":dBm} (-24..20), ohne "v": nur anzeigen
+    if (!c["v"].isNull()) {
+      s_txp = (int8_t)constrain((int)(c["v"] | 10), -24, 20);
+      cfg_save();
+      txp_apply();
+    }
+    int8_t txp = 0;
+    esp_zb_get_tx_power(&txp);
+    LOGZ("Sendeleistung %d dBm%s", txp, s_txp == 127 ? " (Vorgabe)" : "");
+  } else if (!strcmp(cmd, "poll")) {   // {"c":"poll","s":Sekunden}: Messwerte abfragen, 0 = aus
+    if (!c["s"].isNull()) {
+      s_poll_s = (uint16_t)constrain((int)(c["s"] | 60), 0, 3600);
+      if (s_poll_s && s_poll_s < 10) s_poll_s = 10;
+      cfg_save();
+    }
+    LOGZ("Messwerte abfragen: %s (%u s)", s_poll_s ? "an" : "aus", (unsigned)s_poll_s);
+  } else if (!strcmp(cmd, "reboot")) {   // Modul neu starten (Netz und Geraete bleiben)
+    LOGZ("Zigbee-Modul startet neu");
+    std::vector<String> lines = devs_lines();
+    esp_zb_lock_release();
+    if (s_save_due) store_devs(lines);
+    Link.flush();
+    delay(200);
+    ESP.restart();
+    return;
   } else if (!strcmp(cmd, "reset_net")) {
     LOGZ("Zigbee-Netz wird zurueckgesetzt – alle Geraete muessen neu angelernt werden");
     s_devs.clear();
-    save_devs();
+    s_steps.clear();
+    s_save_due = 0;
+    store_devs({});
     esp_zb_lock_release();
     delay(200);
     esp_zb_factory_reset();   // loescht das Netz und startet neu
@@ -1111,6 +1585,9 @@ void zb_task(void *) {
   cfg.install_code_policy = false;
   cfg.nwk_cfg.zczr_cfg.max_children = ZB_MAX_DEVICES;
   esp_zb_init(&cfg);
+  // Aeltere Geraete (Aqara/Xiaomi, manche Tuya) tauschen nach dem Anlernen keinen eigenen Schluessel aus – ohne diese
+  // Zeile wirft der Koordinator sie nach wenigen Sekunden wieder aus dem Netz
+  esp_zb_secur_link_key_exchange_required_set(false);
 
   // Eigener Endpunkt: Basic als Server, die ueblichen Cluster als Client (dort kommen Meldungen an)
   esp_zb_basic_cluster_cfg_t bc = {};
@@ -1156,7 +1633,8 @@ void zb_task(void *) {
   esp_zb_zcl_add_privilege_command(COORD_EP, 0x0005, 0x05);
   esp_zb_core_action_handler_register(action_cb);
   esp_zb_raw_command_handler_register(raw_cb);
-  esp_zb_set_primary_network_channel_set(ESP_ZB_TRANSCEIVER_ALL_CHANNELS_MASK);
+  esp_zb_zcl_command_send_status_handler_register(send_status_cb);
+  esp_zb_set_primary_network_channel_set(s_ch_want ? (1UL << s_ch_want) : ESP_ZB_TRANSCEIVER_ALL_CHANNELS_MASK);
   ESP_ERROR_CHECK(esp_zb_start(false));
   esp_zb_stack_main_loop();   // kehrt nicht zurueck
 }
@@ -1164,6 +1642,7 @@ void zb_task(void *) {
 }  // namespace
 
 void setup() {
+  Serial.setTxBufferSize(ZB_LINK_MAX_LINE);   // lange Zeilen (info, Geraete) sonst nicht darstellbar
   Serial.begin(115200);   // USB des Moduls (Test, Log)
   Serial.setTxTimeoutMs(0);   // USB-Ausgabe nie blockieren (niemand liest = verwerfen)
   Link.setRxBufferSize(ZB_LINK_MAX_LINE * 2);
@@ -1174,6 +1653,7 @@ void setup() {
   digitalWrite(ZB_H2_LED, LOW);
   drivers_open();   // zuerst: load_devs() sucht die Treiber der gespeicherten Geraete
   load_devs();
+  cfg_load();
   JsonDocument j;
   j["t"] = "hello";
   j["fw"] = SOC_VERSION;
@@ -1197,6 +1677,22 @@ void loop() {
       occupancy_tick();
       esp_zb_lock_release();
     }
+  }
+  static uint32_t poll_t = 0;   // Messwerte abfragen, stille Geraete ansprechen
+  if (millis() - poll_t > 5000) {
+    poll_t = millis();
+    if (esp_zb_lock_acquire(pdMS_TO_TICKS(50))) {
+      poll_tick();
+      if (s_ready) chan_tick();
+      esp_zb_lock_release();
+    }
+  }
+  // Geraeteliste speichern: Text unter der Sperre erzeugen, ins Flash erst danach schreiben
+  if (s_save_due && (int32_t)(millis() - s_save_due) >= 0 && esp_zb_lock_acquire(pdMS_TO_TICKS(100))) {
+    s_save_due = 0;
+    std::vector<String> lines = devs_lines();
+    esp_zb_lock_release();
+    store_devs(lines);
   }
   // Lebenszeichen alle 30 s, damit das Panel ein neu gestartetes Modul bemerkt
   static uint32_t last = 0;

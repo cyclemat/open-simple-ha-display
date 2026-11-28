@@ -1,4 +1,4 @@
-# Simple Open Camper – Zigbee-Funkmodul ESP32-H2 (4 MB)
+# open-simple-HA – Zigbee-Funkmodul ESP32-H2 (4 MB)
 # Programm und Geraetetreiber liegen in getrennten Bereichen und lassen sich einzeln ueberschreiben:
 #   Programm:  write_flash 0x10000  firmware.bin
 #   Treiber:   write_flash 0x1F0000 zb_drivers.bin   (erzeugt tools/z2m_drivers.js, siehe zb_drivers.h)

@@ -41,6 +41,10 @@ struct ZbdInfo {
   uint16_t pan = 0;
   uint8_t ch = 0;
   int open = 0;   // Anlernen offen: Restsekunden
+  // Funk (ab Modul-Firmware mit diesen Angaben, sonst radio = false)
+  bool radio = false;
+  int txp = 0, poll = 0, ch_want = 0;          // Sendeleistung dBm, Abfragen alle … s (0 = aus), gewuenschter Kanal (0 = auto)
+  uint32_t tx_fail = 0, nwk_err = 0, unav = 0, up = 0;   // Zaehler seit dem Start des Moduls, Laufzeit in s
 };
 struct ZbdDevice {
   std::string ieee, mf, model, desc;   // mf/model: aus der Treiberliste, sonst wie das Geraet sich meldet
@@ -69,6 +73,10 @@ bool zbd_config_get(std::vector<ZbdCfgItem> &out); // true = vollstaendig empfan
 void zbd_config_close();
 bool zbd_set(const std::string &ieee, const std::string &json_values);   // {"name":wert,…}
 std::vector<std::pair<std::string, std::string>> zbd_values(const std::string &ieee);   // Name -> Wert (Text)
+// Funk-Einstellungen des Moduls: what = "channel" (11..26, 0 = automatisch), "txpower" (-24..20 dBm), "poll" (s, 0 = aus)
+void zbd_radio_set(const char *what, int value);
+// Aktion ohne Wert: "scan" (Funkpegel aller Kanaele), "nb" (Nachbarn/Empfang), "setup" (Geraete neu einrichten), "reboot"
+void zbd_radio_do(const char *what);
 void zbd_reset_network();                          // neues Netz (alle Geraete neu anlernen!)
 
 // Schaltbare Kanaele (Lampen, Steckdosen, Relais) wie Zigbee2MQTT-Geraete: Schluessel "zb:<ieee>" bzw. "zb:<ieee>#l2".

@@ -8,7 +8,6 @@
 #include <stdint.h>
 #include <string>
 #include <vector>
-#include "victron.h"
 
 #ifndef WITH_AUDIO
 #define WITH_AUDIO 0
@@ -75,14 +74,19 @@ void audio_spectrum_on(bool on);           // Spektrum rechnen (nur solange Camp
 void audio_spectrum(uint8_t *bands);       // AUDIO_BANDS Werte 0..100
 void audio_tone(AudioTone t);              // Hinweiston (unterbricht Musik kurz)
 void audio_sound(const std::string &name); // Ansage aus /sounds (unterbricht Musik kurz); "" = Gong
-bool audio_get(const std::string &key, VictronInfo &v);   // Kachel "Musik"
-std::vector<VictronInfo> audio_list();
+// MP3 aus dem Speicher abspielen (Sprachantwort von Home Assistant). Der Puffer (heap_caps_malloc) geht an die
+// Tonausgabe ueber und wird dort freigegeben. false = Ton aus bzw. belegt (dann gibt der Aufrufer selbst frei).
+bool audio_play_mem(uint8_t *mp3, size_t len);
+bool audio_speaking();                     // eine Sprachantwort/Ansage wartet oder laeuft gerade
+// MP3-Stream von einer Adresse (Home Assistant als Media Player): announce = als Ansage (Musik wird kurz unterbrochen)
+bool audio_play_url(const std::string &url, bool announce);
 #else
 inline void audio_begin() {}
 inline uint32_t audio_version() { return 0; }
-inline bool audio_get(const std::string &, VictronInfo &) { return false; }
-inline std::vector<VictronInfo> audio_list() { return {}; }
 inline void audio_toggle() {}
 inline void audio_tone(AudioTone) {}
 inline void audio_sound(const std::string &) {}
+inline bool audio_play_mem(uint8_t *, size_t) { return false; }
+inline bool audio_speaking() { return false; }
+inline bool audio_play_url(const std::string &, bool) { return false; }
 #endif

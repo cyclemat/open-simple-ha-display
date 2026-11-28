@@ -2,6 +2,8 @@
 #include "audio.h"
 #if WITH_AUDIO
 #include <Arduino.h>
+#include "esp_crt_bundle.h"
+#include "esp_http_client.h"
 #include <Preferences.h>
 #include <driver/gpio.h>
 #include <driver/i2s_std.h>
@@ -25,7 +27,7 @@
 #include "third_party/minimp3/minimp3.h"
 
 namespace {
-enum Cmd : uint8_t { C_PLAY, C_TOGGLE, C_STOP, C_NEXT, C_PREV, C_TONE, C_SOUND, C_SEEK };
+enum Cmd : uint8_t { C_PLAY, C_TOGGLE, C_STOP, C_NEXT, C_PREV, C_TONE, C_SOUND, C_SEEK, C_MEM, C_URL, C_ANN };
 struct Msg {
   Cmd cmd;
   int arg;
@@ -41,6 +43,12 @@ uint32_t s_files_ms = 0;
 QueueHandle_t s_q = nullptr;
 TaskHandle_t s_task = nullptr;
 int s_last_idx = 0;
+// Sprachantwort (MP3 im PSRAM): unter s_mtx abgelegt, der Audio-Task holt sie mit C_MEM ab
+uint8_t *s_mem = nullptr;
+size_t s_mem_len = 0;
+volatile bool s_speaking = false;
+// Stream-Adresse (Media Player / Ansage), unter s_mtx abgelegt
+std::string s_url_music, s_url_ann;
 
 const size_t BUF = 16384;           // Lesepuffer (PSRAM)
 const int TONE_HZ = 22050;
@@ -52,6 +60,8 @@ mp3dec_t *s_dec = nullptr;
 uint8_t *s_buf = nullptr;
 int16_t *s_pcm = nullptr, *s_out = nullptr;
 FILE *s_f = nullptr;
+esp_http_client_handle_t s_http = nullptr;   // statt Datei: Stream aus dem Netz
+std::string s_cur_url;                       // laufende Musik ist ein Stream (fuer Fortsetzen nach Ansagen)
 size_t s_blen = 0, s_bpos = 0;
 bool s_eof = false;
 long s_start = 0, s_size = 0;       // Beginn der MP3-Daten (nach ID3), Dateigroesse
@@ -217,6 +227,33 @@ void audio_sound(const std::string &name) {
   if (name.empty()) post(C_TONE, AUDIO_TONE_GONG);
   else post(C_SOUND, 0, name);
 }
+bool audio_play_mem(uint8_t *mp3, size_t len) {
+  if (!mp3 || !len || !audio_cfg().on || !s_q) return false;
+  {
+    std::lock_guard<std::mutex> l(s_mtx);
+    if (s_mem) return false;   // die vorige Antwort ist noch nicht abgeholt
+    s_mem = mp3;
+    s_mem_len = len;
+    s_speaking = true;
+  }
+  post(C_MEM);
+  return true;
+}
+bool audio_speaking() { return s_speaking; }
+bool audio_play_url(const std::string &url, bool announce) {
+  if (url.empty() || !s_q || !audio_cfg().on) return false;
+  {
+    std::lock_guard<std::mutex> l(s_mtx);
+    if (announce) {
+      s_url_ann = url;
+      s_speaking = true;
+    } else {
+      s_url_music = url;
+    }
+  }
+  post(announce ? C_ANN : C_URL);
+  return true;
+}
 
 // ---------------------------------------------------------------- Audio-Task
 static void set_state(bool playing, bool paused, int idx, const std::string &title, const std::string &status) {
@@ -288,7 +325,8 @@ static void spectrum(const int16_t *pcm, int samples, int ch) {
 
 static bool i2s_open() {
   if (s_tx) return true;
-  i2s_chan_config_t cc = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_AUTO, I2S_ROLE_MASTER);
+  // I2S 1: Port 0 bleibt fuer das PDM-Mikrofon frei (Sprachassistent, voice.cpp) – PDM-Empfang geht nur auf Port 0
+  i2s_chan_config_t cc = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_1, I2S_ROLE_MASTER);
   cc.auto_clear = true;
   if (i2s_new_channel(&cc, &s_tx, nullptr) != ESP_OK) {
     s_tx = nullptr;
@@ -349,14 +387,19 @@ static int32_t gain_of(int vol) {   // Lautstaerke quadratisch (klingt gleichmae
 static void file_close() {
   if (s_f) fclose(s_f);
   s_f = nullptr;
+  if (s_http) {
+    esp_http_client_close(s_http);
+    esp_http_client_cleanup(s_http);
+    s_http = nullptr;
+  }
   s_blen = s_bpos = 0;
   s_eof = false;
 }
 
-// Datei oeffnen (ID3v2-Kopf ueberspringen), optional ab Byte-Position
-static bool file_open(const std::string &path, long at = 0) {
+// Datei oeffnen (ID3v2-Kopf ueberspringen), optional ab Byte-Position. mem != nullptr: MP3 aus dem Speicher
+static bool file_open(const std::string &path, long at = 0, uint8_t *mem = nullptr, size_t mem_len = 0) {
   file_close();
-  s_f = fopen(path.c_str(), "rb");
+  s_f = mem ? fmemopen(mem, mem_len, "rb") : fopen(path.c_str(), "rb");
   if (!s_f) return false;
   long start = 0;
   uint8_t h[10];
@@ -372,14 +415,47 @@ static bool file_open(const std::string &path, long at = 0) {
 
 static long file_pos() { return s_f ? ftell(s_f) - (long)(s_blen - s_bpos) : 0; }
 
+// MP3-Stream per HTTP oeffnen (folgt Weiterleitungen)
+static bool url_open(const std::string &url) {
+  file_close();
+  esp_http_client_config_t cfg = {};
+  cfg.url = url.c_str();
+  cfg.timeout_ms = 10000;
+  cfg.buffer_size = 4096;
+  if (url.compare(0, 5, "https") == 0) cfg.crt_bundle_attach = esp_crt_bundle_attach;
+  s_http = esp_http_client_init(&cfg);
+  if (!s_http) return false;
+  for (int hop = 0; hop < 4; hop++) {
+    if (esp_http_client_open(s_http, 0) != ESP_OK) break;
+    int64_t cl = esp_http_client_fetch_headers(s_http);
+    int st = esp_http_client_get_status_code(s_http);
+    if (st == 200) {
+      s_size = cl > 0 ? (long)cl : 0;
+      s_start = 0;
+      mp3dec_init(s_dec);
+      return true;
+    }
+    if (st < 300 || st >= 400 || esp_http_client_set_redirection(s_http) != ESP_OK) break;
+    esp_http_client_close(s_http);
+  }
+  file_close();
+  return false;
+}
+
 // Einen MP3-Rahmen dekodieren und ausgeben; false = Datei zu Ende
 static bool mp3_step(int32_t gain) {
-  if (!s_f) return false;
+  if (!s_f && !s_http) return false;
   if (s_blen - s_bpos < 4096 && !s_eof) {
     memmove(s_buf, s_buf + s_bpos, s_blen - s_bpos);
     s_blen -= s_bpos;
     s_bpos = 0;
-    size_t n = fread(s_buf + s_blen, 1, BUF - s_blen, s_f);
+    size_t n;
+    if (s_http) {
+      int r = esp_http_client_read(s_http, (char *)s_buf + s_blen, (int)(BUF - s_blen));
+      n = r > 0 ? (size_t)r : 0;
+    } else {
+      n = fread(s_buf + s_blen, 1, BUF - s_blen, s_f);
+    }
     if (n == 0) s_eof = true;
     s_blen += n;
   }
@@ -460,6 +536,7 @@ static void session() {
       set_state(false, false, -1, "", tr("Keine MP3-Dateien im Ordner /music der SD-Karte"));
       return false;
     }
+    s_cur_url.clear();
     idx = ((i % (int)f.size()) + (int)f.size()) % (int)f.size();
     s_last_idx = idx;
     title = f[idx].substr(0, f[idx].size() - 4);
@@ -486,7 +563,36 @@ static void session() {
     file_close();
     amp(true);
     int32_t g = gain_of(audio_cfg().alert_vol);
-    if (m.cmd == C_TONE) {
+    if (m.cmd == C_ANN) {   // Ansage aus Home Assistant (Stream)
+      std::string url;
+      {
+        std::lock_guard<std::mutex> l(s_mtx);
+        url.swap(s_url_ann);
+      }
+      if (!url.empty() && url_open(url)) {
+        uint32_t t0 = millis();
+        while (mp3_step(g) && millis() - t0 < 300000) {}
+        file_close();
+      }
+      s_speaking = false;
+    } else if (m.cmd == C_MEM) {   // Sprachantwort aus dem Speicher
+      uint8_t *mem;
+      size_t len;
+      {
+        std::lock_guard<std::mutex> l(s_mtx);
+        mem = s_mem;
+        len = s_mem_len;
+        s_mem = nullptr;
+        s_mem_len = 0;
+      }
+      if (mem && file_open("", 0, mem, len)) {
+        uint32_t t0 = millis();
+        while (mp3_step(g) && millis() - t0 < 120000) {}
+        file_close();
+      }
+      heap_caps_free(mem);
+      s_speaking = false;
+    } else if (m.cmd == C_TONE) {
       tone_play((AudioTone)m.arg, g);
     } else if (file_open(std::string(SD_MOUNT) + AUDIO_SOUND_DIR + "/" + m.name)) {
       uint32_t t0 = millis();
@@ -495,7 +601,9 @@ static void session() {
     } else {
       tone_play(AUDIO_TONE_GONG, g);   // Datei fehlt: wenigstens ein Gong
     }
-    if (had) {
+    if (had && !s_cur_url.empty()) {   // Stream wieder aufnehmen (von vorn – Radio laeuft einfach weiter)
+      if (!url_open(s_cur_url)) mode = IDLE;
+    } else if (had) {
       std::vector<std::string> f = audio_files();
       if (idx >= 0 && idx < (int)f.size()) file_open(std::string(SD_MOUNT) + AUDIO_MUSIC_DIR + "/" + f[idx], pos);
       else mode = IDLE;
@@ -527,6 +635,7 @@ static void session() {
           }
           break;
         case C_STOP:
+          s_cur_url.clear();
           file_close();
           mode = IDLE;
           amp(false);
@@ -539,10 +648,32 @@ static void session() {
           break;
         case C_TONE:
         case C_SOUND:
+        case C_MEM:
+        case C_ANN:
           alert(m);
           break;
+        case C_URL: {   // Musik/Radio aus Home Assistant
+          std::string url;
+          {
+            std::lock_guard<std::mutex> l(s_mtx);
+            url.swap(s_url_music);
+          }
+          if (!url.empty() && url_open(url)) {
+            s_cur_url = url;
+            s_samples = 0;
+            title = "Home Assistant";
+            idx = -1;
+            mode = PLAY;
+            amp(true);
+            set_state(true, false, -1, title, "");
+          } else {
+            s_cur_url.clear();
+            set_state(false, false, -1, "", tr("Stream lässt sich nicht öffnen"));
+          }
+          break;
+        }
         case C_SEEK:
-          if (mode != IDLE && s_f && s_size > s_start) {
+          if (mode != IDLE && s_f && s_cur_url.empty() && s_size > s_start) {
             std::vector<std::string> f = audio_files();
             int dur = audio_state().dur_s;
             if (idx >= 0 && idx < (int)f.size() &&
@@ -555,6 +686,14 @@ static void session() {
     }
     if (mode == PLAY) {
       if (!mp3_step(gain_of(audio_cfg().vol))) {   // Titel zu Ende: naechster (Ordner im Kreis)
+        if (!s_cur_url.empty()) {   // Stream zu Ende: nicht mit den Titeln der SD-Karte weitermachen
+          s_cur_url.clear();
+          file_close();
+          mode = IDLE;
+          amp(false);
+          set_state(false, false, -1, "", "");
+          continue;
+        }
         if (open_track(next_idx())) continue;
         mode = IDLE;
         amp(false);
@@ -590,31 +729,4 @@ static void audio_task(void *) {
   }
 }
 
-// ---------------------------------------------------------------- Kachel "Musik"
-bool audio_get(const std::string &key, VictronInfo &v) {
-  if (key != AUDIO_KEY) return false;
-  AudioCfg c = audio_cfg();
-  if (!c.on) return false;
-  AudioState st = audio_state();
-  v = VictronInfo();
-  v.key = AUDIO_KEY;
-  v.name = tr("Musik");
-  v.kind = VIC_AUDIO;
-  v.has = true;
-  v.age_s = 0;
-  v.status = "OK";
-  v.state = st.playing ? 1 : st.paused ? 2 : 0;
-  v.note = st.status.empty() ? st.title : st.status;
-  v.soc = c.vol;
-  v.au_idx = st.idx;
-  v.au_count = st.count;
-  return true;
-}
-
-std::vector<VictronInfo> audio_list() {
-  std::vector<VictronInfo> r;
-  VictronInfo v;
-  if (audio_get(AUDIO_KEY, v)) r.push_back(v);
-  return r;
-}
 #endif

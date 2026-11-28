@@ -3,12 +3,7 @@
 #include "settings.h"
 #include "app.h"
 #include "net.h"
-#include "shelly.h"
-#include "shelly_ble.h"
 #include "zb_direct.h"
-#include "wled.h"
-#include "panelsat.h"
-#include "mqtt_disco.h"
 #include "layout.h"
 #include "ha.h"
 #include "ha_mqtt.h"
@@ -206,9 +201,7 @@ static void handle_avail(int di, const char *payload, size_t len) {
 }
 
 static void handle_message(const std::string &topic, char *payload, size_t len) {
-#if HA_DISPLAY
   if (ha_mqtt_handle(topic, payload, len)) return;   // Befehle aus Home Assistant an das Panel und seine Zigbee-Geraete
-#endif
   const std::string b = s_base + "/bridge/";
   if (topic.compare(0, b.size(), b) == 0) {
     std::string sub = topic.substr(b.size());
@@ -237,9 +230,6 @@ static void handle_message(const std::string &topic, char *payload, size_t len) 
       JsonDocument doc;
       if (!deserializeJson(doc, payload, len)) {
         if (strcmp(doc["status"] | "", "ok") == 0) {
-#if !Z2M_OFF
-          app_toast("In Zigbee2MQTT umbenannt: %s", (const char *)(doc["data"]["to"] | ""));
-#endif
           Job j{JOB_RELOAD_DEVICES, nullptr, 0};   // neuer Name: Liste neu holen (Topics aendern sich)
           xQueueSend(s_jobs, &j, 0);
         }
@@ -249,10 +239,6 @@ static void handle_message(const std::string &topic, char *payload, size_t len) 
     }
     return;
   }
-  if (shelly_handle(topic, payload, len)) return;
-  if (wled_handle(topic, payload, len)) return;
-  if (panelsat_handle(topic, payload, len)) return;
-  if (mqd_handle(topic, payload, len)) return;   // ESPHome, Tasmota … (MQTT-Discovery)
   int di = -1;
   TopicType t = T_STATE;
   {
@@ -419,14 +405,6 @@ static void start_client() {
   }
   bool auto_mode = (st.net_mode == NET_AP || st.net_mode == NET_APSTA) && st.mqtt_auto;
   if (auto_mode) st.mqtt_host = s_auto_host;
-#if WITH_BROKER
-  if (st.broker_on) {   // eingebauter Broker: das Panel ist selbst Teilnehmer
-    st.mqtt_host = "127.0.0.1";
-    st.mqtt_port = 1883;
-    st.mqtt_user = st.broker_user;
-    st.mqtt_pass = st.broker_pass;
-  }
-#endif
   if (st.mqtt_host.isEmpty()) {
     snprintf(s_status, sizeof(s_status), "Nicht eingerichtet");
     return;
@@ -454,7 +432,6 @@ static void start_client() {
   cfg.network.timeout_ms = 8000;
   cfg.buffer.size = 4096;
   cfg.buffer.out_size = HA_DISPLAY ? 4096 : 2048;
-#if HA_DISPLAY
   // Letzter Wille: faellt das Panel aus, zeigt Home Assistant seine Geraete als nicht verfuegbar
   static std::string lwt;
   lwt = ha_mqtt_status_topic();
@@ -462,7 +439,6 @@ static void start_client() {
   cfg.session.last_will.msg = "offline";
   cfg.session.last_will.qos = 0;
   cfg.session.last_will.retain = 1;
-#endif
   cfg.task.stack_size = 6144;   // gemessen: max. ~2,7 KB benutzt
   cfg.task.priority = 5;
 
@@ -736,9 +712,6 @@ static void parse_devices_inner(char *json, size_t len) {
   }
   snprintf(s_diag, sizeof(s_diag), "%d Geräte empfangen, %u mit Lampe/Schalter (%u Kacheln, %u auf dem Panel)%s", total,
            (unsigned)s_devs.size(), (unsigned)ctl, (unsigned)s_placed.size(), no_def ? tr(", einige ohne Gerätedefinition") : "");
-#if !Z2M_OFF
-  log_i("Zigbee2MQTT: %s", s_diag);
-#endif
 }
 
 // Geraete auf dem Panel aus dem Layout (Schluessel "<ieee>" bzw. "<ieee>#<endpoint>")
@@ -802,33 +775,11 @@ static void request_devices() {
 static void resubscribe_all() {
   s_subscribed.clear();
   s_devices_wanted = false;
-#if !Z2M_OFF   // Victron-Edition: MQTT nur fuer Shellys, kein Zigbee2MQTT
-  subscribe(s_base + "/bridge/state");
-  subscribe(s_base + "/bridge/response/device/rename");
-  {
-    Lock l;
-    rebuild_index_locked();   // Basis-Topic kann sich geaendert haben
-  }
-  // Ohne passenden Zwischenspeicher die Liste holen, sonst reicht er
-  if (!s_cache_loaded || s_cache_base != s_base) request_devices();
-  else s_got_devices = true;
-  sync_device_topics(true);
-#endif
   std::vector<std::string> topics;
-  for (auto &t : shelly_topics()) topics.push_back(t);
-  for (auto &t : wled_topics()) topics.push_back(t);
-  for (auto &t : panelsat_topics()) topics.push_back(t);
-  for (auto &t : mqd_topics()) topics.push_back(t);
-#if HA_DISPLAY
   s_got_devices = true;   // kein Zigbee2MQTT: es gibt keine Geraeteliste zu holen
   for (auto &t : ha_mqtt_topics()) topics.push_back(t);
-#endif
   subscribe_many(topics);
-#if HA_DISPLAY
   ha_mqtt_on_connect();   // Zigbee-Geraete und Panel (neu) an Home Assistant melden
-#endif
-  shelly_on_connect();
-  wled_on_connect();
 }
 
 static bool s_want_start = false;
@@ -895,11 +846,6 @@ static void worker(void *) {
               (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
               (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
     }
-    // MQTT-Discovery: Zustands-Topics neu entdeckter Geraete abonnieren
-    if (s_connected) {
-      std::vector<std::string> nt = mqd_take_new_topics();
-      if (!nt.empty()) subscribe_many(nt);
-    }
     Job j;
     if (xQueueReceive(s_jobs, &j, pdMS_TO_TICKS(50)) == pdTRUE) {
       switch (j.type) {
@@ -921,13 +867,9 @@ static void worker(void *) {
             for (auto &c : d.controls) c.known = false;
             queue_gets_for(d);
           }
-          shelly_refresh();
           break;
         }
         case JOB_RELOAD_DEVICES:
-#if !Z2M_OFF
-          request_devices();
-#endif
           break;
         case JOB_RESTART:
           s_get_queue.clear();
@@ -950,11 +892,7 @@ static void worker(void *) {
       last_lay = millis();
       if (layout_version() != s_placed_ver) sync_device_topics(false);
     }
-    shelly_tick();
-    wled_tick();
-#if HA_DISPLAY
     ha_mqtt_tick();
-#endif
     // Ausstehende Befehle ohne Rueckmeldung zuruecksetzen
     static uint32_t last_pend = 0;
     if (millis() - last_pend > 500) {
@@ -974,12 +912,7 @@ static void worker(void *) {
 // ---------------------------------------------------------------- oeffentliche API
 void z2m_begin() {
   s_mtx = xSemaphoreCreateRecursiveMutex();
-  shelly_init();
-  wled_init();
   s_jobs = xQueueCreate(8, sizeof(Job));
-#if !Z2M_OFF   // Victron-Edition: kein Zigbee2MQTT – auch keinen alten Zwischenspeicher laden
-  load_cache();
-#endif
   xTaskCreatePinnedToCore(worker, "z2m", 6144, nullptr, 4, nullptr, 0);   // gemessen: max. ~2,2 KB benutzt
   z2m_restart();
 }
@@ -993,9 +926,6 @@ bool z2m_connected() { return s_connected; }
 std::string z2m_broker_host() {
   Settings st = settings_copy();
   if (!st.mqtt_on) return "";
-#if WITH_BROKER
-  if (st.broker_on) return net_ip().c_str();   // eingebauter Broker: Adresse des Panels
-#endif
   bool auto_mode = (st.net_mode == NET_AP || st.net_mode == NET_APSTA) && st.mqtt_auto;
   return auto_mode ? std::string(s_auto_host.c_str()) : std::string(st.mqtt_host.c_str());
 }
@@ -1004,19 +934,15 @@ const char *z2m_diag_text() { return s_diag; }
 // sonst stuende ueberall "Bridge offline", obwohl alles in Ordnung ist
 bool z2m_bridge_online() { return Z2M_OFF ? (bool)s_connected : (bool)s_bridge_online; }
 const char *z2m_status_text() { return s_status; }
-uint32_t z2m_devices_version() { return s_dev_ver + shelly_devices_version() + wled_devices_version() + zbd_devices_version() + shb_count() * 977; }
-uint32_t z2m_state_version() { return s_state_ver + shelly_state_version() + wled_state_version() + zbd_state_version() + shb_version() + ha_version(); }
+uint32_t z2m_devices_version() { return s_dev_ver + zbd_devices_version(); }
+uint32_t z2m_state_version() { return s_state_ver + zbd_state_version() + ha_version(); }
 
 void z2m_publish(const std::string &topic, const std::string &payload) { publish(topic, payload.c_str()); }
 void z2m_publish_retained(const std::string &topic, const std::string &payload) {
   if (!s_client || !s_connected) return;
-#if HA_DISPLAY
   // Schneller Weg (eigener Sende-Task, in Reihenfolge): Ueber esp_mqtt_client_enqueue geht nur eine Nachricht je Durchlauf
   // mit bis zu 1 s Pause hinaus – Home Assistant sah am Display geschaltete Zigbee-Geraete dadurch Sekunden zu spaet.
   publish(topic, payload.c_str(), true);
-#else
-  esp_mqtt_client_enqueue(s_client, topic.c_str(), payload.data(), payload.size(), 0, 1, true);
-#endif
 }
 std::string z2m_client_id() {
   char cid[40];
@@ -1035,9 +961,6 @@ static void fill_view(const Device &d, const Control &c, ControlView &v) {
 
 bool z2m_get(const std::string &key, ControlView &out) {
   if (ha_is_key(key)) return ha_ctl_get(key, out);   // Home Assistant (Licht, Schalter)
-  if (shelly_is_key(key)) return shelly_get(key, out);
-  if (shb_is_key(key)) return shb_get(key, out);
-  if (wled_is_key(key)) return wled_get(key, out);
   if (zbd_is_key(key)) return zbd_get(key, out);   // Zigbee direkt (Funkmodul ESP32-H2)
   Lock l;
   auto it = s_key_idx.find(key);
@@ -1058,10 +981,7 @@ std::vector<ControlView> z2m_all() {
         out.push_back(std::move(v));
       }
   }
-  shelly_all(out);
-  shb_all(out);
   zbd_all(out);
-  wled_all(out);
   std::sort(out.begin(), out.end(), [](const ControlView &a, const ControlView &b) {
     return strcasecmp(a.name.c_str(), b.name.c_str()) < 0 || (a.name == b.name && a.ep < b.ep);
   });
@@ -1072,7 +992,7 @@ size_t z2m_count() {
   Lock l;
   size_t n = 0;
   for (auto &d : s_devs) n += d.controls.size();
-  return n + shelly_count() + wled_count() + zbd_count() + shb_count();
+  return n + zbd_count();
 }
 
 // Baut ein Set-Kommando fuer ein Control und markiert es als ausstehend
@@ -1098,10 +1018,7 @@ static void send_cmd(const std::string &key, F fill) {
 
 void z2m_toggle(const std::string &key) {
   if (ha_is_key(key)) return ha_ctl_toggle(key);
-  if (shelly_is_key(key)) return shelly_toggle(key);
-  if (shb_is_key(key)) return shb_toggle(key);
   if (zbd_is_key(key)) return zbd_toggle(key);
-  if (wled_is_key(key)) return wled_toggle(key);
   // Fester Befehl nach dem angezeigten Zustand (zeigt "aus" -> ON, "an" -> OFF): Antippen tut immer, was die Kachel
   // zeigt, und bringt einen falsch gemeldeten Zustand mit einem Tippen wieder in Ordnung. TOGGLE nur, solange der
   // Zustand unbekannt ist (bei TOGGLE weiss Zigbee2MQTT selbst nicht sicher, was herauskommt).
@@ -1114,10 +1031,7 @@ void z2m_toggle(const std::string &key) {
 
 void z2m_set_on(const std::string &key, bool on) {
   if (ha_is_key(key)) return ha_ctl_set_on(key, on);
-  if (shelly_is_key(key)) return shelly_set_on(key, on);
-  if (shb_is_key(key)) return shb_set_on(key, on);
   if (zbd_is_key(key)) return zbd_set_on(key, on);
-  if (wled_is_key(key)) return wled_set_on(key, on);
   send_cmd(key, [on](Control &c, JsonDocument &doc) {
     if (c.bool_vals) doc[c.p_state] = on;
     else doc[c.p_state] = on ? c.v_on : c.v_off;
@@ -1127,10 +1041,7 @@ void z2m_set_on(const std::string &key, bool on) {
 void z2m_set_brightness_pct(const std::string &key, int pct) {
   pct = constrain(pct, 1, 100);
   if (ha_is_key(key)) return ha_ctl_set_brightness_pct(key, pct);
-  if (shelly_is_key(key)) return shelly_set_brightness_pct(key, pct);
-  if (shb_is_key(key)) return shb_set_brightness_pct(key, pct);
   if (zbd_is_key(key)) return zbd_set_brightness_pct(key, pct);
-  if (wled_is_key(key)) return wled_set_brightness_pct(key, pct);
   send_cmd(key, [pct](Control &c, JsonDocument &doc) {
     if (c.p_bri.empty()) return;
     int v = (pct * c.bri_max + 50) / 100;
@@ -1143,10 +1054,7 @@ void z2m_set_brightness_pct(const std::string &key, int pct) {
 
 void z2m_set_ct(const std::string &key, int mired) {
   if (ha_is_key(key)) return ha_ctl_set_ct(key, mired);
-  if (shelly_is_key(key)) return shelly_set_ct(key, mired);
-  if (shb_is_key(key)) return;
   if (zbd_is_key(key)) return zbd_set_ct(key, mired);
-  if (wled_is_key(key)) return;   // WLED: keine Farbtemperatur ueber MQTT
   send_cmd(key, [mired](Control &c, JsonDocument &doc) {
     if (c.p_ct.empty()) return;
     if (c.bool_vals) doc[c.p_state] = true;
@@ -1170,10 +1078,7 @@ static void hsv_to_hex(float h, float s, char *out) {
 
 void z2m_set_color_hs(const std::string &key, float hue, float sat) {
   if (ha_is_key(key)) return ha_ctl_set_color_hs(key, hue, sat);
-  if (shelly_is_key(key)) return shelly_set_color_hs(key, hue, sat);
-  if (shb_is_key(key)) return;
   if (zbd_is_key(key)) return zbd_set_color_hs(key, hue, sat);
-  if (wled_is_key(key)) return wled_set_color_hs(key, hue, sat);
   send_cmd(key, [hue, sat](Control &c, JsonDocument &doc) {
     if (!c.color) return;
     if (c.bool_vals) doc[c.p_state] = true;
