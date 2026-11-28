@@ -54,7 +54,7 @@
 
 - Englische Firmware als fertige Datei (`release/open-simple-ha-display-en.bin`, `ota/…-en.bin`); im Web-Flasher ist
   die Sprache der Firmware wählbar. *(Beta – gebaut, am Gerät noch nicht durchgesehen)*
-- Wiki in Deutsch und Englisch unter `docs/wiki/` (Installation, Home Assistant, Zigbee, Sprachassistent und
+- Wiki in Deutsch und Englisch im GitHub-Wiki des Projekts (Installation, Home Assistant, Zigbee, Sprachassistent und
   ESPHome, Diagnose); README auf dem aktuellen Stand.
 
 ### Behoben

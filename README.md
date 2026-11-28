@@ -35,7 +35,7 @@ Zigbee-Steckdose und Taster am Funkmodul (auch schnelles Schalten), Zigbee-Gerä
 Spracherkennung über das Mikrofon. Vieles andere ist gebaut, aber **noch nicht oder nur kurz an echter Hardware
 getestet** – im Text mit *(Beta)* markiert. Den genauen Stand zeigt das **[CHANGELOG](CHANGELOG.md)**.
 
-📖 Ausführliche Anleitungen stehen im **[Wiki](docs/wiki/de/Home.md)**.
+📖 Ausführliche Anleitungen stehen im **[Wiki](https://github.com/cyclemat/open-simple-ha-display/wiki/Überblick)**.
 
 ---
 

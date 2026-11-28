@@ -35,7 +35,7 @@ Zigbee plug and a button on the radio module (fast switching too), Zigbee device
 speech recognition through the microphone. Much of the rest is built but **not yet, or only briefly, tested on real
 hardware** – marked *(beta)* below. The exact state is in the **[CHANGELOG](CHANGELOG.md)** (German).
 
-📖 Detailed guides are in the **[wiki](docs/wiki/en/Home.md)**.
+📖 Detailed guides are in the **[wiki](https://github.com/cyclemat/open-simple-ha-display/wiki/Overview)**.
 
 > ℹ️ There is a German and an English firmware. The English one is built but has not been reviewed on the device
 > yet – a few texts may still show up in German.
