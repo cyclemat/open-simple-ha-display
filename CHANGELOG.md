@@ -57,6 +57,8 @@
 - Wiki in Deutsch und Englisch im GitHub-Wiki des Projekts (Installation, Home Assistant, Zigbee, Sprachassistent und
   ESPHome, Diagnose); README auf dem aktuellen Stand.
 
+- Web-Flasher online: https://cyclemat.github.io/open-simple-ha-display/flasher/ (GitHub Pages).
+
 ### Behoben
 - Zigbee-Kanalwechsel: Das Modul forderte die Geräte zum Wechsel auf, blieb aber selbst auf dem alten Kanal. Jetzt
   wechselt es mit und behält den Kanal auch nach einem Neustart. (Am Modul getestet: 17 → 22, Neustart, weiter 22.)

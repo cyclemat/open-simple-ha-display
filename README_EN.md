@@ -115,8 +115,8 @@ Flash the ready-made firmware over USB straight from the browser – on a PC wit
 
 - **Local:** download the repository and double-click `flasher.bat`. The flasher opens at
   `http://localhost:8766/flasher/`.
-- **Online:** once the repository is public, at
-  `https://cyclemat.github.io/open-simple-ha-display/flasher/`.
+- **Online:** **[cyclemat.github.io/open-simple-ha-display/flasher](https://cyclemat.github.io/open-simple-ha-display/flasher/)**
+  – nothing to download, just open it.
 
 “Firmware only (update)” keeps all settings; “Complete” sets the device up from scratch and **erases all
 settings**. The firmware comes in **German and English** – pick the language in the flasher. The files are in the

@@ -112,10 +112,10 @@ als Kacheln zeigt und bedient. Die Seiten baust du im Browser-Editor, den das Di
 
 Fertige Firmware per USB direkt aus dem Browser aufspielen – am PC mit Chrome oder Edge:
 
+- **Online:** **[cyclemat.github.io/open-simple-ha-display/flasher](https://cyclemat.github.io/open-simple-ha-display/flasher/)**
+  – nichts herunterladen, einfach öffnen.
 - **Lokal:** Repository herunterladen und `flasher.bat` doppelklicken. Der Flasher öffnet sich unter
   `http://localhost:8766/flasher/`.
-- **Online:** sobald das Repository öffentlich ist, unter
-  `https://cyclemat.github.io/open-simple-ha-display/flasher/`.
 
 „Nur Firmware (Update)“ behält alle Einstellungen, „Komplett“ richtet das Gerät neu ein und **löscht alle
 Einstellungen**. Die Firmware gibt es **deutsch und englisch** – die Sprache wählst du im Flasher. Die Dateien dazu
