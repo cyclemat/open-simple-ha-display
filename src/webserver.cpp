@@ -13,6 +13,10 @@
 #include "tailscale.h"
 #include "i18n/i18n.h"
 #include "backup.h"
+#include "rules.h"
+#if WITH_RULES
+#include "generated/blockly_gz.h"
+#endif
 #include "sdcard.h"
 #include "user_icons.h"
 #include "c6_update.h"
@@ -199,7 +203,8 @@ static esp_err_t h_info(httpd_req_t *req) {
   d["feat"]["audio"] = true;
 #endif
   d["feat"]["ts"] = (bool)WITH_TAILSCALE;
-  for (const char *k : {"ha", "rules", "hymer", "hobby", "bms", "sats", "shb"}) d["feat"][k] = false;   // Camper-Teile: nicht eingebaut
+  for (const char *k : {"ha", "hymer", "hobby", "bms", "sats", "shb"}) d["feat"][k] = false;   // Camper-Teile: nicht eingebaut
+  d["feat"]["rules"] = (bool)WITH_RULES;
   std::string s;
   serializeJson(d, s);
   return send_json(req, s);
@@ -644,6 +649,46 @@ static esp_err_t h_zbd_post(httpd_req_t *req) {
   if (d["send"].is<JsonObject>() && !zbd_send_cmd(d["send"].as<JsonObjectConst>()))
     return send_err(req, "400 Bad Request", "Zigbee-Modul nicht verbunden oder Befehl ungültig");
   return send_ok(req);
+}
+#endif
+
+#if WITH_RULES
+// Regel-Engine: Regeln + Blockly-Arbeitsbereich, Zustand, Auswahl (Zigbee-Geraete, Kacheln)
+static esp_err_t h_rules_get(httpd_req_t *req) {
+  JsonDocument d(&s_ps);
+  rules_json(d.to<JsonObject>());
+  std::string s;
+  serializeJson(d, s);
+  return send_json(req, s);
+}
+// {"rules":[…],"ws":{…}} speichern | {"enable":{"i":n,"on":bool}} | {"run":n} (sofort ausfuehren)
+static esp_err_t h_rules_post(httpd_req_t *req) {
+  size_t len;
+  char *body = read_body(req, 64 * 1024, len);
+  if (!body) return send_err(req, "400 Bad Request", "Leere Anfrage oder zu gross");
+  std::string err;
+  {
+    JsonDocument d(&s_ps);
+    if (deserializeJson(d, body, len, DeserializationOption::NestingLimit(RULES_NESTING))) err = "Ungültiges JSON";
+    else if (d["enable"].is<JsonObject>()) rules_set_enabled(d["enable"]["i"] | -1, d["enable"]["on"] | false);
+    else if (d["run"].is<int>()) rules_run(d["run"].as<int>());
+    else err = rules_save(body, len);
+  }
+  heap_caps_free(body);
+  if (!err.empty()) return send_err(req, "400 Bad Request", err);
+  return send_ok(req);
+}
+// Blockly (Apache-2.0) aus dem Flash, gzip – der Browser haelt es im Zwischenspeicher
+static esp_err_t send_gz_js(httpd_req_t *req, const uint8_t *p, size_t n) {
+  httpd_resp_set_type(req, "application/javascript; charset=utf-8");
+  httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
+  httpd_resp_set_hdr(req, "Cache-Control", "max-age=604800");
+  return httpd_resp_send(req, (const char *)p, n);
+}
+static esp_err_t h_blockly(httpd_req_t *req) { return send_gz_js(req, BLOCKLY_JS_GZ, BLOCKLY_JS_GZ_LEN); }
+static esp_err_t h_blockly_msg(httpd_req_t *req) {
+  if (query(req, "l") == "en") return send_gz_js(req, BLOCKLY_EN_GZ, BLOCKLY_EN_GZ_LEN);
+  return send_gz_js(req, BLOCKLY_DE_GZ, BLOCKLY_DE_GZ_LEN);
 }
 #endif
 
@@ -1410,6 +1455,12 @@ void web_start() {
   reg("/api/saver_logo", HTTP_POST, h_logo_post);
 #if WITH_C6_UPDATE
   reg("/api/c6", HTTP_POST, h_c6_post);
+#endif
+#if WITH_RULES
+  reg("/api/rules", HTTP_GET, h_rules_get);
+  reg("/api/rules", HTTP_POST, h_rules_post);
+  reg("/blockly.js", HTTP_GET, h_blockly);
+  reg("/blockly_msg.js", HTTP_GET, h_blockly_msg);
 #endif
   reg("/api/backup", HTTP_GET, h_backup_get);
   reg("/api/backup", HTTP_POST, h_backup_post);

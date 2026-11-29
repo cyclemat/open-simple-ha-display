@@ -20,6 +20,7 @@
 #include "ha.h"
 #include "ha_mqtt.h"
 #include "voice.h"
+#include "rules.h"
 #include "esph.h"
 #include "audio.h"
 #include "sdcard.h"
@@ -202,6 +203,7 @@ void setup() {
   debug_mark("webserver");
   voice_begin();       // Sprachassistent (Mikrofon, Aufweckwort) – ab Werk aus
   esph_begin();        // ESPHome-Schnittstelle (Media Player, Sprach-Satellit) – ab Werk aus
+  rules_begin();       // Regeln aus /rules.json (ohne Regeln laeuft nichts)
 }
 
 void loop() {
@@ -216,5 +218,6 @@ void loop() {
   web_loop();         // Webinterface "bei Bedarf": nach 15 min ohne Zugriff beenden
   sockets_watch();    // nur mit Debug-Log: volle Sockets protokollieren
   ui_loop();
+  rules_loop();       // Regeln: nur bei Ereignissen (Zigbee-Meldung, Kachel aendert sich, Uhrzeit)
   delay(wait > 10 ? 10 : (wait < 2 ? 2 : wait));
 }

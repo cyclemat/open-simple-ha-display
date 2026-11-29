@@ -371,6 +371,19 @@ void txp_apply() {
 // ---------------------------------------------------------------- Funk-Diagnose
 uint32_t s_tx_fail = 0, s_nwk_err = 0, s_unavail = 0;   // Zaehler seit dem Start (Befehl "info")
 
+// Taub-Waechter (siehe deaf_tick): zuletzt etwas empfangen, Neustarts in Folge ohne Erfolg (NVS "zbh2c"/"wdn")
+uint32_t s_alive_ms = 0;
+uint8_t s_wd_n = 0;
+volatile bool s_wd_ok = false;   // nach einem Waechter-Neustart wieder etwas gehoert -> Zaehler in loop() loeschen
+bool s_wd_said = false;
+void wd_store(uint8_t n) {
+  s_wd_n = n;
+  Preferences p;
+  if (!p.begin("zbh2c", false)) return;
+  p.putUChar("wdn", n);
+  p.end();
+}
+
 bool nb_find(uint16_t nwk, esp_zb_nwk_neighbor_info_t &out) {   // Eintrag der Nachbartabelle (nur direkte Nachbarn)
   esp_zb_nwk_info_iterator_t it = ESP_ZB_NWK_INFO_ITERATOR_INIT;
   while (esp_zb_nwk_get_next_neighbor(&it, &out) == ESP_OK)
@@ -379,9 +392,11 @@ bool nb_find(uint16_t nwk, esp_zb_nwk_neighbor_info_t &out) {   // Eintrag der N
 }
 // Nachricht von einem Geraet empfangen: Zeitpunkt und Funkguete merken
 void heard(uint16_t nwk, uint16_t cl) {
+  uint32_t now = millis();
+  s_alive_ms = now;   // irgendetwas empfangen: der Empfaenger arbeitet
+  if (s_wd_n) s_wd_ok = true;
   Dev *d = find_nwk(nwk);
   if (!d) return;
-  uint32_t now = millis();
   d->seen_ms = now;
   d->heard = true;
   if (d->ping_miss >= 3) send_msg("log", "%s antwortet wieder", ieee_str(d->ieee).c_str());
@@ -815,6 +830,57 @@ void send_neighbors() {
   LOGZ("Kanal %d, Sendeleistung %d dBm, Sendefehler %u, Netzfehler %u, nicht erreichbar %u, wartende Anfragen %u",
        esp_zb_get_current_channel(), txp, (unsigned)s_tx_fail, (unsigned)s_nwk_err, (unsigned)s_unavail,
        (unsigned)s_steps.size());
+  LOGZ("Taub-Waechter: zuletzt etwas empfangen vor %u s, Neustarts in Folge %u/3", (unsigned)((now - s_alive_ms) / 1000),
+       (unsigned)s_wd_n);
+}
+
+// ---------------------------------------------------------------- Taub-Waechter
+// Beobachtet (Nov. 2026): Nach Neustarts bei Unterspannung kam das Modul mit "taubem" Empfaenger hoch (Pegel ueberall
+// -118 dBm, kein Geraet zu hoeren); ein sauberer Neustart behob es. Netzgeraete (Dosen, Unterputz-Schalter) senden
+// laufend Link-Status und werden alle poll s abgefragt – hoert das Modul trotz solcher Geraete 5 min gar nichts, startet
+// es neu. Batteriegeraete zaehlen nie (schlafen), ohne Netzgeraet ist der Waechter aus. Nach einem Waechter-Neustart
+// muss es 30 min still sein; nach 3 Neustarts in Folge ohne Erfolg gibt er auf und meldet das (keine Schleife).
+bool mains_dev(const Dev &d) {   // gleiche Einteilung wie poll_tick
+  if (!d.done) return false;
+  bool battery = false, any = false;
+  for (auto &e : d.eps)
+    for (uint16_t c : e.in) {
+      if (c == 0x0001) battery = true;
+      else if (c == 0x0B04 || c == 0x0702 || c == 0x0006) any = true;
+    }
+  return any && !battery;
+}
+// unter esp_zb_lock, alle 5 s; true = jetzt neu starten
+bool deaf_tick() {
+  if (!s_ready) return false;
+  uint32_t now = millis();
+  bool mains = false;
+  for (auto &d : s_devs) mains |= mains_dev(d);
+  if (!mains) {
+    s_alive_ms = now;   // nichts angelernt, das laufend senden muesste
+    return false;
+  }
+  esp_zb_nwk_info_iterator_t it = ESP_ZB_NWK_INFO_ITERATOR_INIT;
+  esp_zb_nwk_neighbor_info_t nb;
+  while (esp_zb_nwk_get_next_neighbor(&it, &nb) == ESP_OK)
+    if (nb.device_type == 1 && nb.age <= 3) {   // Router mit frischem Link-Status
+      s_alive_ms = now;
+      if (s_wd_n) s_wd_ok = true;
+      break;
+    }
+  uint32_t limit = s_wd_n ? 1800000UL : 300000UL;
+  if (now - s_alive_ms < limit) return false;
+  unsigned min = (unsigned)((now - s_alive_ms) / 60000);
+  if (s_wd_n >= 3) {
+    if (!s_wd_said) {
+      s_wd_said = true;
+      send_msg("err", "Modul hoert seit %u min nichts, 3 Neustarts halfen nicht – Stromversorgung und Antenne pruefen", min);
+    }
+    return false;
+  }
+  send_msg("err", "Taub-Waechter: seit %u min nichts empfangen, obwohl Netzgeraete angelernt sind – Modul startet neu (%u/3)",
+           min, (unsigned)s_wd_n + 1);
+  return true;
 }
 
 void finish_alarm(uint8_t gen) { finish_job(gen); }
@@ -1273,6 +1339,7 @@ void send_info() {
   j["tx_fail"] = s_tx_fail;   // Zaehler seit dem Start: Senden gescheitert, Netzfehler, Geraet nicht erreichbar
   j["nwk_err"] = s_nwk_err;
   j["unav"] = s_unavail;
+  j["wd"] = s_wd_n;   // Taub-Waechter: Neustarts in Folge ohne Erfolg
   j["up"] = millis() / 1000;
   j["heap"] = ESP.getFreeHeap();         // freier RAM (Byte)
   j["heap_min"] = ESP.getMinFreeHeap();  // Tiefstwert seit dem Start
@@ -1654,6 +1721,14 @@ void setup() {
   drivers_open();   // zuerst: load_devs() sucht die Treiber der gespeicherten Geraete
   load_devs();
   cfg_load();
+  {   // Taub-Waechter: Zaehler gilt nur ueber Neustarts, nach dem Einschalten von vorn
+    Preferences p;
+    if (p.begin("zbh2c", true)) {
+      s_wd_n = p.getUChar("wdn", 0);
+      p.end();
+    }
+    if (esp_reset_reason() == ESP_RST_POWERON && s_wd_n) wd_store(0);
+  }
   JsonDocument j;
   j["t"] = "hello";
   j["fw"] = SOC_VERSION;
@@ -1661,6 +1736,7 @@ void setup() {
   j["rx"] = ZB_H2_RX;
   j["drv"] = s_drv_ok ? "ok" : s_drv_err;
   send(j);
+  if (s_wd_n) LOGZ("Neustart durch den Taub-Waechter (%u/3)", (unsigned)s_wd_n);
   xTaskCreate(zb_task, "zigbee", 8192, nullptr, 5, nullptr);
 }
 
@@ -1684,7 +1760,25 @@ void loop() {
     if (esp_zb_lock_acquire(pdMS_TO_TICKS(50))) {
       poll_tick();
       if (s_ready) chan_tick();
+      bool deaf = deaf_tick();
+      std::vector<String> lines;
+      if (deaf) lines = devs_lines();
       esp_zb_lock_release();
+      if (deaf) {   // wie Befehl "reboot": Geraeteliste sichern, Meldung absenden, neu starten
+        wd_store(s_wd_n + 1);
+        if (s_save_due) store_devs(lines);
+        Link.flush();
+        delay(200);
+        ESP.restart();
+      }
+    }
+  }
+  if (s_wd_ok) {   // nach einem Waechter-Neustart wieder Empfang
+    s_wd_ok = false;
+    if (s_wd_n) {
+      LOGZ("Taub-Waechter: Empfang wieder da (nach %u Neustart(s))", (unsigned)s_wd_n);
+      wd_store(0);
+      s_wd_said = false;
     }
   }
   // Geraeteliste speichern: Text unter der Sperre erzeugen, ins Flash erst danach schreiben

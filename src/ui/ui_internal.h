@@ -7,7 +7,7 @@
 #include "../z2m.h"
 struct Layout;
 
-enum SettingsSection { SEC_WIFI = 0, SEC_HA, SEC_MQTT, SEC_DISPLAY, SEC_AUDIO, SEC_ZIGBEE, SEC_BACKUP, SEC_INFO, SEC_COUNT };
+enum SettingsSection { SEC_WIFI = 0, SEC_HA, SEC_MQTT, SEC_DISPLAY, SEC_AUDIO, SEC_ZIGBEE, SEC_RULES, SEC_BACKUP, SEC_INFO, SEC_COUNT };
 
 // ui_main.cpp
 void ui_main_rebuild();
@@ -69,7 +69,12 @@ void ui_ha_update();                       // in jeder ui_loop-Runde
 void ui_ha_close();
 bool ui_ha_is_open();
 void ui_ha_cam_tiles_reset();              // bevor die Kacheln neu aufgebaut werden
-void ui_ha_cam_tile(lv_obj_t *tile, const std::string &key, int w, int h);   // Vorschaubild in eine Kachel haengen
+// Vorschaubild in eine Kachel haengen; live = laufend neues Bild (Kachel-Art "live", z. B. als ganze Seite)
+void ui_ha_cam_tile(lv_obj_t *tile, const std::string &key, int w, int h, bool live = false);
+// Energiefluss-Kachel "ha:energy" (ui_energy.cpp): Solar, Netz, Haus, Batterie mit laufenden Punkten
+void ui_energy_reset();                    // bevor die Kacheln neu aufgebaut werden
+void ui_energy_tile(lv_obj_t *tile, int w, int h);
+void ui_energy_update();
 
 // ui_voice.cpp (Sprachassistent: Einblendung)
 void ui_voice_tick();

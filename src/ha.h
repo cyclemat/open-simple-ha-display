@@ -54,6 +54,27 @@ bool ha_with(const std::string &entity_id, const std::function<void(const std::s
 // Dienst aufrufen, z. B. ha_call("light", "turn_on", "light.x", "{\"brightness_pct\":50}")
 bool ha_call(const char *domain, const char *service, const std::string &entity_id, const std::string &data_json = "");
 
+// ---- Energiefluss (Kachel "ha:energy"): Leistungen aus den Energie-Einstellungen von Home Assistant.
+// Steht "energy" in der Bestellung (ha_want), holt die Verbindung die Einstellungen (energy/get_prefs) und abonniert
+// die dort eingetragenen Leistungssensoren selbst. Vorzeichen wie in Home Assistant: Netz + = Bezug, − = Einspeisung;
+// Batterie + = Entladen, − = Laden.
+#define HA_ENERGY_ID "energy"
+inline bool ha_is_energy_key(const std::string &key) { return key == HA_KEY_PREFIX HA_ENERGY_ID; }
+struct HaEnergy {
+  bool ready = false;                       // Einstellungen geladen und mindestens ein Sensor bekannt
+  bool has_grid = false, has_solar = false, has_batt = false;
+  // Watt, aufgeteilt wie in der Live-Ansicht von Home Assistant: Solar zaehlt nur, solange es liefert; jeder
+  // Netzanschluss einzeln nach Bezug/Einspeisung; alle Batterien zusammen, dann die Richtung
+  float solar = 0, grid_in = 0, grid_out = 0, batt_out = 0, batt_in = 0;
+  bool has_home = false;                    // eigener Sensor fuer den Verbrauch des Hauses
+  float home = 0;                           // nur mit has_home; sonst rechnet die Anzeige
+  int soc = -1;                             // Ladestand der Batterie in %, -1 = unbekannt
+  std::string note;                         // Hinweis, wenn nichts angezeigt werden kann
+};
+bool ha_energy(HaEnergy &out);
+void ha_energy_diag(void (*line)(const char *));   // Diagnose: Quellen, Vorzeichen, aktuelle Werte
+std::string ha_power_text(float watt);      // "850 W", "1,25 kW"
+
 // ---- Sprachassistent: Assist-Pipeline von Home Assistant ueber dieselbe Verbindung (voice.cpp)
 // Ablauf: ha_voice_start() -> Ereignis "run-start" -> Mikrofon-Ton mit ha_voice_audio() nachschieben (wird gepuffert,
 // bis HA bereit ist) -> bei "stt-vad-end"/"stt-end" ha_voice_end() -> "intent-end" (Antworttext), "tts-end"

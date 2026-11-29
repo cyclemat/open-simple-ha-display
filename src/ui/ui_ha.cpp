@@ -9,6 +9,10 @@
 #include <Arduino.h>
 #include <math.h>
 #include <vector>
+#include <algorithm>
+#include "ui.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 
 // ---------------------------------------------------------------- Bedienfenster
 namespace {
@@ -207,10 +211,12 @@ struct CamView {
   int w = 0, h = 0, slot = 0;
   uint32_t last = 0;
   bool asked = false;
+  bool live = false;   // Kachel-Art "live": so schnell wie moeglich statt alle 10 s
   HaCamFrame frame;
   lv_img_dsc_t dsc = {};
 };
 std::vector<CamView *> s_cam_tiles;
+uint32_t s_cam_frames = 0, s_cam_ms = 0;   // Diagnose: gezeigte Bilder, Dauer des letzten Abholens
 CamView *s_full = nullptr;        // Vollbild (Slot 0)
 lv_obj_t *s_full_overlay = nullptr;
 
@@ -229,7 +235,16 @@ void cam_show(CamView *c, HaCamFrame &f) {
   c->dsc.data = f.px;
   lv_img_cache_invalidate_src(&c->dsc);
   lv_img_set_src(c->img, &c->dsc);
+  // Kleiner als der Rahmen (Kamera liefert z. B. nur 640 x 360): vergroessern. Live-Kachel fuellt den Rahmen ganz
+  // (Rand wird abgeschnitten), Vollbild und normale Kachel zeigen das ganze Bild.
+  float zx = (float)c->w / f.w, zy = (float)c->h / f.h;
+  float z = c->live ? std::max(zx, zy) : std::min(zx, zy);
+  if (!c->live && c->slot != 0) z = 1.0f;   // normale Kachel: wie bisher
+  if (z < 1.02f) z = 1.0f;
+  if (z > 4.0f) z = 4.0f;
+  lv_img_set_zoom(c->img, (uint16_t)(z * 256.0f + 0.5f));
   lv_obj_center(c->img);
+  s_cam_frames++;
   if (c->msg) (lv_label_set_text)(c->msg, "");
   ha_cam_free(old);
 }
@@ -247,8 +262,11 @@ void cam_tick(CamView *c, uint32_t interval_ms) {
   HaCamFrame f;
   if (c->asked && ha_cam_take(c->slot, f)) {
     c->asked = false;
+    s_cam_ms = millis() - c->last;
     cam_show(c, f);
   }
+  // Live-Kachel auf einer anderen Seite: nur das erste Bild holen, sonst nichts (kein Dauerverkehr im Hintergrund)
+  if (c->live && c->last && !lv_obj_is_visible(c->img)) return;
   if (!c->asked && ha_connected() && (!c->last || millis() - c->last >= interval_ms)) {
     if (ha_cam_request(c->slot, ha_entity_of(c->key), c->w, c->h)) {
       c->asked = true;
@@ -257,10 +275,12 @@ void cam_tick(CamView *c, uint32_t interval_ms) {
   }
 }
 
+uint32_t s_alert_until = 0;       // Hinweis: schliesst sich von selbst (0 = kein Hinweis offen)
 void full_delete(lv_event_t *) {
   if (s_full) cam_drop(s_full);
   s_full = nullptr;
   s_full_overlay = nullptr;
+  s_alert_until = 0;
 }
 void full_click(lv_event_t *) {
   if (s_full_overlay) lv_obj_del_async(s_full_overlay);
@@ -297,6 +317,79 @@ void cam_open(const std::string &key) {
   lv_obj_align(name, LV_ALIGN_TOP_LEFT, 14, 12);
   lv_obj_t *hint = ui_label(o, "Tippen zum Schließen", F_SMALL, C_TEXT2);
   lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -10);
+}
+
+// Hinweis aus Home Assistant: Titel und Text, dahinter wahlweise das Bild einer Kamera (laufend neu)
+struct Alert {
+  std::string title, text, camera;
+  int seconds = 0;
+  bool pending = false;
+};
+Alert s_alert;
+SemaphoreHandle_t alert_mx() {
+  static SemaphoreHandle_t mx = xSemaphoreCreateMutex();
+  return mx;
+}
+
+void alert_open(const Alert &a) {
+  if (s_full_overlay) lv_obj_del(s_full_overlay);   // offene Kamera / alter Hinweis: sofort weg (raeumt selbst auf)
+  ui_saver_stop();
+  lv_disp_trig_activity(nullptr);
+  lv_obj_t *o = s_full_overlay = lv_obj_create(lv_layer_top());
+  ui_plain(o);
+  lv_obj_set_size(o, LV_HOR_RES, LV_VER_RES);
+  lv_obj_set_style_bg_color(o, lv_color_black(), 0);
+  lv_obj_set_style_bg_opa(o, a.camera.empty() ? LV_OPA_90 : LV_OPA_COVER, 0);
+  lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(o, full_click, LV_EVENT_CLICKED, nullptr);
+  lv_obj_add_event_cb(o, full_delete, LV_EVENT_DELETE, nullptr);
+  if (!a.camera.empty()) {
+    CamView *c = s_full = new CamView();
+    c->key = std::string(HA_KEY_PREFIX) + a.camera;
+    c->slot = 0;
+    c->w = LV_HOR_RES;
+    c->h = LV_VER_RES;
+    c->img = lv_img_create(o);
+    lv_obj_center(c->img);
+    c->msg = ui_label(o, "Bild wird geholt …", F_BODY, C_TEXT2);
+    lv_obj_center(c->msg);
+  }
+  // Textfeld: mit Bild unten als Band, ohne Bild in der Mitte
+  lv_obj_t *box = lv_obj_create(o);
+  ui_plain(box);
+  lv_obj_clear_flag(box, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_width(box, LV_HOR_RES - 80);
+  lv_obj_set_height(box, LV_SIZE_CONTENT);
+  lv_obj_set_style_bg_color(box, a.camera.empty() ? C_CARD : lv_color_black(), 0);
+  lv_obj_set_style_bg_opa(box, a.camera.empty() ? LV_OPA_COVER : LV_OPA_60, 0);
+  lv_obj_set_style_radius(box, 18, 0);
+  lv_obj_set_style_border_width(box, 2, 0);
+  lv_obj_set_style_border_color(box, C_AMBER, 0);
+  lv_obj_set_style_pad_all(box, a.camera.empty() ? 28 : 16, 0);
+  lv_obj_set_style_pad_row(box, 8, 0);
+  lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
+  lv_obj_set_flex_align(box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  if (!a.title.empty()) {
+    lv_obj_t *t = ui_label(box, "", a.camera.empty() ? F_BIG : F_TITLE, C_AMBER);
+    lv_label_set_long_mode(t, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(t, lv_pct(100));
+    lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
+    (lv_label_set_text)(t, a.title.c_str());
+  }
+  if (!a.text.empty()) {
+    lv_obj_t *t = ui_label(box, "", a.camera.empty() ? F_TITLE : F_BODY, C_TEXT);
+    lv_label_set_long_mode(t, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(t, lv_pct(100));
+    lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
+    (lv_label_set_text)(t, a.text.c_str());
+  }
+  if (a.camera.empty()) lv_obj_center(box);
+  else lv_obj_align(box, LV_ALIGN_BOTTOM_MID, 0, -40);
+  lv_obj_t *hint = ui_label(o, "Tippen zum Schließen", F_SMALL, C_TEXT2);
+  lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -10);
+  int sec = a.seconds > 0 ? std::min(a.seconds, 600) : 30;
+  s_alert_until = millis() + (uint32_t)sec * 1000;
+  if (!s_alert_until) s_alert_until = 1;
 }
 
 }  // namespace
@@ -373,11 +466,39 @@ void ui_ha_open(const std::string &key) {
   refresh(true);
 }
 
+void ui_alert(const std::string &title, const std::string &text, const std::string &camera, int seconds) {
+  xSemaphoreTake(alert_mx(), portMAX_DELAY);
+  s_alert.title = title;
+  s_alert.text = text;
+  s_alert.camera = camera;
+  s_alert.seconds = seconds;
+  s_alert.pending = true;
+  xSemaphoreGive(alert_mx());
+}
+
 void ui_ha_update() {
+  if (s_alert.pending) {   // aus einem anderen Task gemeldet: hier (Anzeige-Task) zeigen
+    Alert a;
+    xSemaphoreTake(alert_mx(), portMAX_DELAY);
+    a = s_alert;
+    s_alert = Alert();
+    xSemaphoreGive(alert_mx());
+    if (!a.title.empty() || !a.text.empty() || !a.camera.empty()) alert_open(a);
+    else if (s_alert_until && s_full_overlay) lv_obj_del_async(s_full_overlay);   // leerer Hinweis = schliessen
+  }
+  if (s_alert_until && s_full_overlay && (int32_t)(millis() - s_alert_until) > 0) {
+    s_alert_until = 0;
+    lv_obj_del_async(s_full_overlay);
+  }
   if (s_w) refresh(false);
   if (s_full) cam_tick(s_full, 200);
   else if (!ui_saver_active() && !ui_settings_is_open())
-    for (auto *c : s_cam_tiles) cam_tick(c, 10000);
+    for (auto *c : s_cam_tiles) cam_tick(c, c->live ? 250 : 10000);
+}
+
+void ui_ha_cam_diag(char *out, size_t n) {
+  snprintf(out, n, "Kamera: Vollbild %s, Bilder gezeigt %u, letztes Bild nach %u ms", s_full ? "offen" : "zu",
+           (unsigned)s_cam_frames, (unsigned)s_cam_ms);
 }
 
 void ui_ha_cam_tiles_reset() {
@@ -385,9 +506,10 @@ void ui_ha_cam_tiles_reset() {
   s_cam_tiles.clear();
 }
 
-void ui_ha_cam_tile(lv_obj_t *tile, const std::string &key, int w, int h) {
+void ui_ha_cam_tile(lv_obj_t *tile, const std::string &key, int w, int h, bool live) {
   CamView *c = new CamView();
   c->key = key;
+  c->live = live;
   c->slot = (int)s_cam_tiles.size() + 1;
   c->w = w;
   c->h = h;

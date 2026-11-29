@@ -17,6 +17,7 @@
 #include "settings.h"
 #include "z2m.h"
 #include "zb_direct.h"
+#include "ui/ui.h"
 
 namespace {
 
@@ -133,6 +134,15 @@ void publish_panel() {
     mark_own(d, b + "/display");
     panel_device(d["device"].to<JsonObject>());
     send_cfg(std::string(DISC) + "/light/" + node + "/display/config", d);
+  }
+  {   // Hinweis ueber den ganzen Bildschirm (Text, wahlweise mit Kamerabild) – z. B. fuer die Tuerklingel
+    JsonDocument d;
+    d["name"] = "Hinweis";
+    d["command_topic"] = b + "/alert/set";
+    d["icon"] = "mdi:message-alert";
+    common(d, node + "_alert");
+    panel_device(d["device"].to<JsonObject>());
+    send_cfg(std::string(DISC) + "/notify/" + node + "/alert/config", d);
   }
 #if WITH_AUDIO
   {
@@ -326,6 +336,41 @@ void publish_device(const ZbdDevice &z, const std::vector<ControlView> &ctl) {
 }
 
 // ---------------------------------------------------------------- Befehle
+// Hinweis am Display. Nachricht entweder als Text – ein Wort "camera.xyz" darin waehlt das Kamerabild – oder als
+// JSON: {"title":"Haustür","message":"Es klingelt","camera":"camera.hof","sound":"gong","seconds":30}.
+// Leere Nachricht oder "close"/"schliessen" blendet den Hinweis aus.
+void cmd_alert(const std::string &msg) {
+  std::string title, text, camera, sound;
+  int seconds = 0;
+  if (!msg.empty() && msg[0] == '{') {
+    JsonDocument d;
+    if (!deserializeJson(d, msg)) {
+      title = d["title"] | "";
+      text = d["message"] | (d["text"] | "");
+      camera = d["camera"] | "";
+      sound = d["sound"] | "";
+      seconds = d["seconds"] | 0;
+    }
+  } else if (msg != "close" && msg != "schliessen" && msg != "schließen") {
+    size_t i = 0;
+    while (i < msg.size()) {   // Woerter durchgehen, "camera.…" herausnehmen
+      size_t j = msg.find(' ', i);
+      if (j == std::string::npos) j = msg.size();
+      std::string w = msg.substr(i, j - i);
+      if (w.compare(0, 7, "camera.") == 0 && w.size() > 7 && camera.empty()) camera = w;
+      else if (!w.empty()) text += (text.empty() ? "" : " ") + w;
+      i = j + 1;
+    }
+  }
+  ui_alert(title, text, camera, seconds);
+#if WITH_AUDIO
+  if (sound == "gong") audio_tone(AUDIO_TONE_GONG);
+  else if (sound == "beep" || sound == "piep") audio_tone(AUDIO_TONE_BEEP);
+  else if (sound == "alarm") audio_tone(AUDIO_TONE_ALARM);
+  else if (!sound.empty()) audio_sound(sound);
+#endif
+}
+
 void cmd_display(const char *payload, size_t len) {
   JsonDocument d;
   bool json = !deserializeJson(d, payload, len) && d.is<JsonObject>();
@@ -435,6 +480,7 @@ bool ha_mqtt_handle(const std::string &topic, const char *payload, size_t len) {
   if (rest.size() < 5 || rest.compare(rest.size() - 4, 4, "/set") != 0) return true;
   rest.erase(rest.size() - 4);
   if (rest == "display") cmd_display(payload, len);
+  else if (rest == "alert") cmd_alert(std::string(payload, len));
 #if WITH_AUDIO
   else if (rest == "sound") {
     std::string s(payload, len);
@@ -524,7 +570,7 @@ void ha_mqtt_tick() {
         size_t s = e == std::string::npos ? e : t.rfind('/', e - 1);
         if (s == std::string::npos) continue;
         std::string obj = t.substr(s + 1, e - s - 1);
-        if (obj == "display" || obj == "sound" || obj == "volume") continue;
+        if (obj == "display" || obj == "sound" || obj == "volume" || obj == "alert") continue;
         bool known = false;
         for (auto &z : devs) {
           std::string p = safe(z.ieee) + "_";

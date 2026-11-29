@@ -67,6 +67,18 @@ volatile uint32_t s_ver = 1;
 volatile bool s_connected = false;
 volatile bool s_task_running = false;
 char s_status[96] = "Nicht eingerichtet";
+// Energiefluss: Leistungssensoren aus den Energie-Einstellungen von Home Assistant (Vorzeichen +1 / −1)
+struct EnergySrc {
+  std::string id;
+  int8_t sign = 1;
+};
+struct EnergyPrefs {
+  bool loaded = false;     // Antwort auf energy/get_prefs liegt vor
+  bool failed = false;     // Home Assistant kennt keine Energie-Einstellungen
+  std::vector<EnergySrc> grid, solar, batt, home;
+  std::vector<std::string> soc;
+  std::string raw;         // Diagnose: energy_sources, wie Home Assistant sie geliefert hat (gekuerzt)
+} s_energy;
 std::string s_ha_version;
 
 // Sprachassistent (Assist-Pipeline): Zustand unter der Sperre, gesendet wird nur im HA-Task
@@ -131,6 +143,9 @@ bool parse_url(std::string u, Url &out) {
 struct Session {
   esp_transport_handle_t base = nullptr, ws = nullptr;
   uint32_t next_id = 1, sub_id = 0, want_ver = 0, last_rx = 0, last_ping = 0;
+  uint32_t energy_id = 0;   // laufende Nummer der Anfrage energy/get_prefs (0 = keine offen)
+  bool energy_asked = false;
+  uint32_t energy_at = 0;   // wann zuletzt gefragt (alle 5 min neu: Aenderungen in Home Assistant uebernehmen)
   bool authed = false, auth_bad = false;
   char *buf = nullptr;      // zusammengesetzte Nachricht (PSRAM)
   size_t len = 0, cap = 0;
@@ -195,10 +210,74 @@ void apply_changed(JsonObjectConst c) {
   }
 }
 
+// Leistungssensor einer Quelle: "stat_rate" (ggf. von Home Assistant erzeugt) oder aus "power_config"
+void energy_add(std::vector<EnergySrc> &to, JsonObjectConst src) {
+  const char *id = src["stat_rate"] | "";
+  int8_t sign = 1;
+  if (!*id) id = src["power_config"]["stat_rate"] | "";
+  if (!*id) {
+    id = src["power_config"]["stat_rate_inverted"] | "";
+    sign = -1;
+  }
+  if (*id) {
+    to.push_back({id, sign});
+    return;
+  }
+  // zwei Sensoren: Ergebnis = von − nach
+  const char *from = src["power_config"]["stat_rate_from"] | "", *dst = src["power_config"]["stat_rate_to"] | "";
+  if (*from) to.push_back({from, 1});
+  if (*dst) to.push_back({dst, -1});
+}
+void energy_parse(JsonObjectConst prefs) {
+  EnergyPrefs p;
+  p.loaded = true;
+  serializeJson(prefs["energy_sources"], p.raw);
+  if (p.raw.size() > 3000) p.raw.resize(3000);
+  for (JsonObjectConst src : prefs["energy_sources"].as<JsonArrayConst>()) {
+    std::string t = src["type"] | "";
+    if (t == "grid") {
+      energy_add(p.grid, src);
+      for (JsonObjectConst pw : src["power"].as<JsonArrayConst>()) energy_add(p.grid, pw);   // aelteres Format
+    } else if (t == "solar") {
+      energy_add(p.solar, src);
+    } else if (t == "battery") {
+      energy_add(p.batt, src);
+      const char *soc = src["stat_soc"] | "";
+      if (*soc) p.soc.push_back(soc);
+    } else if (t == "home") {
+      energy_add(p.home, src);
+    }
+  }
+  Lock l;
+  auto same = [](const std::vector<EnergySrc> &a, const std::vector<EnergySrc> &b) {
+    if (a.size() != b.size()) return false;
+    for (size_t i = 0; i < a.size(); i++)
+      if (a[i].id != b[i].id || a[i].sign != b[i].sign) return false;
+    return true;
+  };
+  bool changed = !s_energy.loaded || s_energy.failed || !same(p.grid, s_energy.grid) || !same(p.solar, s_energy.solar) ||
+                 !same(p.batt, s_energy.batt) || !same(p.home, s_energy.home) || p.soc != s_energy.soc;
+  s_energy = std::move(p);
+  if (changed) s_want_ver++;   // Sensoren abonnieren (nicht bei jeder Wiederholung der Abfrage)
+  s_ver++;
+}
+
 void handle_msg(Session &s, const char *data, size_t len) {
   JsonDocument doc(&s_ps);
   if (deserializeJson(doc, data, len)) return;
   const char *type = doc["type"] | "";
+  if (!strcmp(type, "result") && s.energy_id && (uint32_t)(doc["id"] | 0) == s.energy_id) {
+    s.energy_id = 0;
+    if (doc["success"] | false) {
+      energy_parse(doc["result"].as<JsonObjectConst>());
+    } else {   // keine Energie-Einstellungen in Home Assistant
+      Lock l;
+      s_energy = EnergyPrefs();
+      s_energy.loaded = s_energy.failed = true;
+      s_ver++;
+    }
+    return;
+  }
   if (!strcmp(type, "auth_required")) {
     std::string tok;
     {
@@ -276,10 +355,23 @@ void handle_msg(Session &s, const char *data, size_t len) {
 
 void subscribe(Session &s) {
   std::vector<std::string> want;
+  bool energy = false;
   {
     Lock l;
     s.want_ver = s_want_ver;
     want = s_want;
+    // Energiefluss: der Platzhalter "energy" steht fuer die Leistungssensoren aus den Energie-Einstellungen
+    auto it = std::find(want.begin(), want.end(), HA_ENERGY_ID);
+    if (it != want.end()) {
+      energy = true;
+      want.erase(it);
+      auto add = [&](const std::string &id) {
+        if (!id.empty() && std::find(want.begin(), want.end(), id) == want.end()) want.push_back(id);
+      };
+      for (auto *list : {&s_energy.grid, &s_energy.solar, &s_energy.batt, &s_energy.home})
+        for (auto &e : *list) add(e.id);
+      for (auto &id : s_energy.soc) add(id);
+    }
     // Bestand an die Bestellung anpassen
     for (size_t i = 0; i < s_ents.size();) {
       if (std::find(want.begin(), want.end(), s_ents[i]->id) == want.end()) s_ents.erase(s_ents.begin() + i);
@@ -296,6 +388,11 @@ void subscribe(Session &s) {
     s.sub_id = 0;
   }
   s_ver++;
+  if (energy && !s.energy_asked) {   // einmal je Verbindung; die Antwort bestellt die Sensoren nach
+    s.energy_asked = true;
+    s.energy_at = millis();
+    send_with_id(s, "{\"type\":\"energy/get_prefs\"}", &s.energy_id);
+  }
   if (want.empty()) return;
   JsonDocument d(&s_ps);
   d["type"] = "subscribe_entities";
@@ -464,6 +561,10 @@ void run_session(const HaCfg &c, uint32_t cfg_ver, bool &auth_bad) {
         }
       }
       if (!voice_pump(s)) break;
+      if (s.energy_asked && !s.energy_id && millis() - s.energy_at > 300000) {   // Energie-Einstellungen auffrischen
+        s.energy_at = millis();
+        send_with_id(s, "{\"type\":\"energy/get_prefs\"}", &s.energy_id);
+      }
       if (millis() - s.last_ping > 30000) {
         s.last_ping = millis();
         if (!send_with_id(s, "{\"type\":\"ping\"}")) break;
@@ -931,8 +1032,113 @@ void ha_ctl_set_color_hs(const std::string &key, float hue, float sat) {
 }
 
 // ---------------------------------------------------------------- Wert-Kachel
+// ---- Energiefluss
+std::string ha_power_text(float w) {
+  float a = fabsf(w);
+  if (a < 1000) return num_text(roundf(w), 0) + NNBSP + "W";
+  return num_text(w / 1000.0f, a < 10000 ? 2 : 1) + NNBSP + "kW";
+}
+// Diagnose (serieller Befehl "energy"): was Home Assistant geliefert hat und was die Sensoren gerade melden
+void ha_energy_diag(void (*line)(const char *)) {
+  if (!s_mx) return;
+  Lock l;
+  char b[200];
+  snprintf(b, sizeof(b), "Energie: %s%s", s_energy.loaded ? "Einstellungen geladen" : "noch keine Antwort",
+           s_energy.failed ? " (Fehler)" : "");
+  line(b);
+  const char *names[] = {"Netz", "Solar", "Batterie", "Haus"};
+  std::vector<EnergySrc> *lists[] = {&s_energy.grid, &s_energy.solar, &s_energy.batt, &s_energy.home};
+  for (int i = 0; i < 4; i++)
+    for (auto &src : *lists[i]) {
+      Ent *e = find(src.id);
+      std::string unit = e ? std::string(e->attrs["unit_of_measurement"] | "?") : "";
+      snprintf(b, sizeof(b), "  %s %c %s = %s %s", names[i], src.sign < 0 ? '-' : '+', src.id.c_str(),
+               e && e->have ? e->state.c_str() : "(kein Wert)", unit.c_str());
+      line(b);
+    }
+  for (auto &id : s_energy.soc) {
+    Ent *e = find(id);
+    snprintf(b, sizeof(b), "  Ladestand %s = %s", id.c_str(), e && e->have ? e->state.c_str() : "(kein Wert)");
+    line(b);
+  }
+  for (size_t i = 0; i < s_energy.raw.size(); i += 180) {
+    snprintf(b, sizeof(b), "  roh: %s", s_energy.raw.substr(i, 180).c_str());
+    line(b);
+  }
+}
+
+bool ha_energy(HaEnergy &out) {
+  out = HaEnergy();
+  if (!s_mx) return false;
+  Lock l;
+  if (!s_connected) {
+    out.note = tr("Home Assistant ist nicht verbunden.");
+    return false;
+  }
+  if (!s_energy.loaded) return false;   // Anfrage laeuft
+  if (s_energy.failed || (s_energy.grid.empty() && s_energy.solar.empty() && s_energy.batt.empty())) {
+    out.note = tr("In Home Assistant sind unter Einstellungen > Dashboards > Energie keine Leistungssensoren eingetragen.");
+    return false;
+  }
+  // Rechnung wie die Live-Ansicht von Home Assistant (_computePowerData in hui-power-sankey-card.ts, Apache-2.0):
+  // Wert eines Sensors in Watt; false = (noch) keine Zahl -> zaehlt als 0
+  auto watt = [&](const EnergySrc &src, float &v) {
+    Ent *e = find(src.id);
+    if (!e || !e->have || !is_num(e->state)) return false;
+    v = strtof(e->state.c_str(), nullptr);
+    std::string unit = e->attrs["unit_of_measurement"] | "W";
+    if (unit == "kW") v *= 1000;
+    else if (unit == "MW") v *= 1000000;
+    else if (unit == "mW") v /= 1000;
+    v *= src.sign;
+    return true;
+  };
+  bool got_grid = false, got_solar = false, got_batt = false, got_home = false;
+  float v = 0, net_batt = 0;
+  for (auto &src : s_energy.solar)   // Solar zaehlt nur, solange es liefert
+    if (watt(src, v)) {
+      got_solar = true;
+      if (v > 0) out.solar += v;
+    }
+  for (auto &src : s_energy.grid)    // jeder Anschluss einzeln: + = Bezug, - = Einspeisung
+    if (watt(src, v)) {
+      got_grid = true;
+      if (v > 0) out.grid_in += v;
+      else out.grid_out += -v;
+    }
+  for (auto &src : s_energy.batt)    // alle Batterien zusammen, dann die Richtung: + = Entladen
+    if (watt(src, v)) {
+      got_batt = true;
+      net_batt += v;
+    }
+  if (net_batt > 0) out.batt_out = net_batt;
+  else out.batt_in = -net_batt;
+  if (!s_energy.home.empty() && watt(s_energy.home[0], v)) {
+    got_home = true;
+    out.home = v;
+  }
+  out.has_home = got_home;
+  out.has_grid = !s_energy.grid.empty();
+  out.has_solar = !s_energy.solar.empty();
+  out.has_batt = !s_energy.batt.empty();
+  for (auto &id : s_energy.soc) {
+    Ent *e = find(id);
+    if (e && e->have && is_num(e->state)) out.soc = constrain((int)lroundf(strtof(e->state.c_str(), nullptr)), 0, 100);
+  }
+  if (!got_grid && !got_solar && !got_batt) return false;   // Sensoren sind bestellt, Werte kommen gleich
+  out.ready = true;
+  return true;
+}
+
 bool ha_tile(const std::string &key, HaTile &t) {
   t = HaTile();
+  if (ha_is_energy_key(key)) {   // eigene Zeichnung (ui/ui_energy.cpp), hier nur Name und Symbol
+    t.found = true;
+    t.name = tr("Energiefluss");
+    t.icon = ICON_LIGHTNING;
+    t.value = "";
+    return true;
+  }
   std::string id = ha_entity_of(key), dom = ha_domain(key);
   if (id.empty()) return false;
   t.name = id;

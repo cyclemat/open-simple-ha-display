@@ -12,6 +12,7 @@
 #include "z2m.h"
 #include "zb_direct.h"
 #include "voice.h"
+#include "rules.h"
 #include "esph.h"
 #include "board.h"
 #include "settings.h"
@@ -261,6 +262,8 @@ static void run(const char *cmd) {
   } else if (!strcmp(cmd, "screenshot")) {
     send_screenshot();
 #endif
+  } else if (!strcmp(cmd, "rules") || !strcmp(cmd, "regeln")) {   // Regeln: Stand und letzte Ereignisse
+    rules_debug();
   } else if (!strcmp(cmd, "voice") || !strcmp(cmd, "voice go")) {   // Sprachassistent: Stand bzw. ohne Aufweckwort starten
     if (!strcmp(cmd, "voice go")) voice_trigger();
     VoiceInfo vi = voice_info();
@@ -273,6 +276,14 @@ static void run(const char *cmd) {
     EsphInfo ei = esph_info();
     log_printf("ESPHome: %s, %s, Sprach-Satellit %s, Gegenstelle %s\n", ei.on ? "an" : "aus", ei.status.c_str(),
                ei.voice ? "abonniert" : "nein", ei.client.c_str());
+  } else if (!strcmp(cmd, "energy") || !strcmp(cmd, "energie")) {   // Energiefluss: Quellen und Werte
+    extern void ha_energy_diag(void (*line)(const char *));
+    ha_energy_diag([](const char *s) { log_printf("%s\n", s); });
+  } else if (!strcmp(cmd, "cam")) {   // Kamerabilder aus Home Assistant: Zaehler
+    extern void ui_ha_cam_diag(char *out, size_t n);
+    char b[120];
+    ui_ha_cam_diag(b, sizeof(b));
+    log_printf("%s\n", b);
   } else if (!strcmp(cmd, "shot")) {
     send_shot(2);
   } else if (!strcmp(cmd, "shotfull")) {
@@ -299,7 +310,7 @@ static void run(const char *cmd) {
     delay(200);
     ESP.restart();
   } else if (!strcmp(cmd, "help") || !strcmp(cmd, "?") || !strcmp(cmd, "hilfe")) {
-    log_printf("Befehle: debug (bzw. info/ram/status), tasks, boot, webpw (Web-Passwort zuruecksetzen), reboot, help%s%s\n",
+    log_printf("Befehle: debug (bzw. info/ram/status), tasks, boot, webpw (Web-Passwort zuruecksetzen), rules, reboot, help%s%s\n",
                DISPLAY_TESTING ? ", screenshot (tools/screenshot.py)" : "",
                HAS_C6 ? ", c6update (Funkchip aus dem Internet), c6datei (Funkchip aus /sd/c6.bin)" : "");
 #if WITH_ZB_DIRECT

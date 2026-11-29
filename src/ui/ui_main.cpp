@@ -245,7 +245,21 @@ static void create_value_tile(const Tile &t) {
     lv_obj_align(tu.sub, LV_ALIGN_BOTTOM_LEFT, pad, -16);
     lv_obj_align(tu.name, LV_ALIGN_BOTTOM_LEFT, pad, -38);
   }
-  if (ha_is_camera_key(t.key)) ui_ha_cam_tile(o, t.key, t.w, t.h);   // Vorschaubild hinter Name und Symbol
+  if (ha_is_energy_key(t.key)) {   // Energiefluss: eigene Zeichnung statt Symbol/Wert/Name
+    for (lv_obj_t *x : {tu.icon, tu.pct, tu.name, tu.sub, tu.fill}) lv_obj_add_flag(x, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_style_outline_width(o, 0, LV_STATE_PRESSED);
+    ui_energy_tile(o, t.w, t.h);
+  }
+  // Kamera: Vorschaubild hinter Name und Symbol; Art "live" = nur das Bild, laufend neu (z. B. als ganze Seite)
+  bool cam_live = t.style == "live" && ha_is_camera_key(t.key);
+  if (ha_is_camera_key(t.key)) ui_ha_cam_tile(o, t.key, t.w, t.h, cam_live);
+  if (cam_live) {
+    lv_obj_set_style_radius(o, 0, 0);
+    lv_obj_set_style_border_width(o, 0, 0);
+    lv_obj_set_style_bg_color(o, lv_color_black(), 0);
+    lv_obj_set_style_outline_width(o, 0, LV_STATE_PRESSED);
+    for (lv_obj_t *x : {tu.icon, tu.pct, tu.name, tu.sub, tu.fill}) lv_obj_add_flag(x, LV_OBJ_FLAG_HIDDEN);
+  }
   lv_label_set_long_mode(tu.sub, LV_LABEL_LONG_DOT);   // Zeilen koennen lang werden
   lv_obj_set_width(tu.sub, tu.small ? t.w - 64 - 70 : t.w - 2 * (tu.big ? 18 : 14));
   size_t idx = s_tiles.size();
@@ -260,6 +274,7 @@ static void tile_event(lv_event_t *e) {
   if (idx >= s_tiles.size()) return;
   std::string key = s_tiles[idx].key;
   if (s_tiles[idx].ha) {
+    if (ha_is_energy_key(key)) return;   // nur Anzeige
     if (millis() - s_last_gesture < 500) return;
     if (code == LV_EVENT_SHORT_CLICKED || code == LV_EVENT_LONG_PRESSED) ha_click(key, code == LV_EVENT_LONG_PRESSED);
     return;
@@ -657,6 +672,7 @@ void ui_main_rebuild() {
   s_lay = layout_get();
   if (s_page >= (int)s_lay.pages.size()) s_page = 0;
   build_tabs();
+  ui_energy_reset();   // vor dem Loeschen: die Punkte der Energiefluss-Kachel laufen als Animation
   lv_obj_clean(s_content);
   s_tiles.clear();
   icon_imgs_free();
@@ -1084,6 +1100,7 @@ static void zb_auto_tiles() {
 void ui_loop() {
   ui_live_tick();   // Schaltbefehle der Live-Ansicht (Browser/App)
   ui_ha_update();   // Home Assistant: Bedienfenster, Kamerabilder
+  ui_energy_update();   // Energiefluss-Kachel
   ui_voice_tick();  // Sprachassistent: Einblendung
 #if WITH_ZB_DIRECT
   zb_auto_tiles();

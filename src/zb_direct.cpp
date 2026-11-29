@@ -1,5 +1,6 @@
 // Zigbee direkt: Panel-Seite der Verbindung zum Zigbee-Funkmodul (ESP32-H2). Protokoll: zb_link.h.
 #include "zb_direct.h"
+#include "rules.h"
 
 #if WITH_ZB_DIRECT
 
@@ -286,6 +287,12 @@ void on_line(const char *line) {
       if (!strncmp(kv.key().c_str(), "state", 5))
         log_w("ZB <- %s %s=%s%s", (const char *)(j["ieee"] | ""), kv.key().c_str(), kv.value().as<String>().c_str(),
               (j["old"] | false) ? " (alt)" : "");
+  }
+  // Regeln: nur neue Meldungen (nicht die Wiederholung nach einem Neustart), ausserhalb der Sperre
+  if (t == "state" && !(j["old"] | false) && j["p"].is<JsonObject>()) {
+    std::string p;
+    serializeJson(j["p"], p);
+    rules_zb_event(j["ieee"] | "", p);
   }
   // Home Assistant (MQTT): neue Werte, Geraete und Namen weitermelden
   if (t == "state" || t == "dev") ha_mqtt_zb_changed(j["ieee"] | "");

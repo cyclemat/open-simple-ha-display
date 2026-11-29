@@ -1,5 +1,6 @@
 // Oeffentliche Schnittstelle der Panel-Oberflaeche
 #pragma once
+#include <string>
 void ui_init();
 // Startbildschirm (ui_boot.cpp, nur HA Display): zeigen, waehrend setup() laeuft Fortschritt setzen (0..18 %),
 // danach in jeder loop()-Runde ui_boot_tick() – er schliesst sich selbst, wenn WLAN/Home Assistant stehen
@@ -10,6 +11,9 @@ bool ui_boot_active();
 void ui_loop();                          // regelmaessig aus dem Arduino-loop aufrufen
 void ui_bg_changed(const char *page);    // Hintergrundbild einer Seite wurde ersetzt
 void ui_settings_changed();              // Einstellungen wurden extern (Web) geaendert
+// Hinweis ueber den ganzen Bildschirm (aus Home Assistant, z. B. Tuerklingel). Aus jedem Task aufrufbar.
+// camera: Entitaet "camera.xyz" oder leer; seconds: Anzeigedauer (0 = 30 s)
+void ui_alert(const std::string &title, const std::string &text, const std::string &camera, int seconds);
 void ui_saver_start();                   // Bildschirmschoner sofort zeigen (auch Vorschau)
 void ui_saver_logo_changed();            // eigenes Logo neu laden
 void ui_icons_changed();                 // eigene Kachel-Symbole (Flash/SD) neu einlesen und Kacheln neu aufbauen

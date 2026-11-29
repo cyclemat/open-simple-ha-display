@@ -40,6 +40,44 @@ struct Lock {
 
 const size_t JPG_MAX = 3 * 1024 * 1024;
 
+// Eine Verbindung zu Home Assistant bleibt offen, solange Bilder geholt werden (HTTP keep-alive): spart je Bild den
+// Verbindungsaufbau. Gehoert dem Arbeitstask; er schliesst sie, bevor er endet.
+esp_http_client_handle_t s_http = nullptr;
+std::string s_http_base;
+struct Body {
+  uint8_t *buf = nullptr;
+  size_t len = 0, cap = 0;
+  bool fail = false;   // zu gross oder kein Speicher
+};
+
+esp_err_t http_event(esp_http_client_event_t *e) {
+  Body *b = (Body *)e->user_data;
+  if (!b) return ESP_OK;
+  if (e->event_id == HTTP_EVENT_ON_HEADER) {   // neue Antwort (auch nach einem Wiederholen): von vorn
+    b->len = 0;
+  } else if (e->event_id == HTTP_EVENT_ON_DATA && e->data_len > 0 && !b->fail) {
+    if (b->len + e->data_len > b->cap) {
+      size_t cap = b->cap ? b->cap * 2 : 128 * 1024;
+      while (cap < b->len + e->data_len) cap *= 2;
+      uint8_t *nb = cap > JPG_MAX ? nullptr : (uint8_t *)heap_caps_realloc(b->buf, cap, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+      if (!nb) {
+        b->fail = true;
+        return ESP_OK;
+      }
+      b->buf = nb;
+      b->cap = cap;
+    }
+    memcpy(b->buf + b->len, e->data, e->data_len);
+    b->len += e->data_len;
+  }
+  return ESP_OK;
+}
+
+void http_drop() {
+  if (s_http) esp_http_client_cleanup(s_http);
+  s_http = nullptr;
+}
+
 uint8_t *fetch(const std::string &ent, int w, int h, size_t &len, std::string &err) {
   len = 0;
   std::string base = ha_http_base(), tok = ha_token();
@@ -48,55 +86,52 @@ uint8_t *fetch(const std::string &ent, int w, int h, size_t &len, std::string &e
     return nullptr;
   }
   std::string url = base + "/api/camera_proxy/" + ent + "?width=" + std::to_string(w) + "&height=" + std::to_string(h);
-  esp_http_client_config_t cfg = {};
-  cfg.url = url.c_str();
-  cfg.timeout_ms = 8000;
-  cfg.buffer_size = 4096;
-  if (base.compare(0, 5, "https") == 0) cfg.crt_bundle_attach = esp_crt_bundle_attach;
-  esp_http_client_handle_t c = esp_http_client_init(&cfg);
-  if (!c) {
-    err = tr("Kein Speicher");
-    return nullptr;
-  }
-  std::string auth = "Bearer " + tok;
-  esp_http_client_set_header(c, "Authorization", auth.c_str());
-  uint8_t *buf = nullptr;
-  if (esp_http_client_open(c, 0) != ESP_OK) {
-    err = tr("Home Assistant nicht erreichbar");
-  } else {
-    int64_t cl = esp_http_client_fetch_headers(c);
-    int status = esp_http_client_get_status_code(c);
-    if (status != 200) {
-      err = status == 401 ? std::string(tr("Token abgelehnt")) : status == 404 ? std::string(tr("Kamera nicht gefunden"))
-            : std::string(tr("Kein Bild")) + " (HTTP " + std::to_string(status) + ")";
-    } else if (cl > (int64_t)JPG_MAX) {
-      err = tr("Bild zu groß");
-    } else {
-      size_t cap = cl > 0 ? (size_t)cl : 256 * 1024;
-      buf = (uint8_t *)heap_caps_malloc(cap, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-      while (buf) {
-        if (len == cap) {
-          if (cl > 0 || cap * 2 > JPG_MAX) break;
-          uint8_t *nb = (uint8_t *)heap_caps_realloc(buf, cap * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-          if (!nb) break;
-          buf = nb;
-          cap *= 2;
-        }
-        int r = esp_http_client_read(c, (char *)buf + len, (int)(cap - len));
-        if (r <= 0) break;
-        len += r;
+  Body body;
+  int status = 0;
+  esp_err_t r = ESP_FAIL;
+  for (int attempt = 0; attempt < 2 && r != ESP_OK; attempt++) {   // 2. Versuch: HA hat die offene Verbindung beendet
+    if (s_http && s_http_base != base) http_drop();
+    if (!s_http) {
+      esp_http_client_config_t cfg = {};
+      cfg.url = url.c_str();
+      cfg.timeout_ms = 8000;
+      cfg.buffer_size = 4096;
+      cfg.keep_alive_enable = true;
+      cfg.event_handler = http_event;
+      if (base.compare(0, 5, "https") == 0) cfg.crt_bundle_attach = esp_crt_bundle_attach;
+      s_http = esp_http_client_init(&cfg);
+      if (!s_http) {
+        err = tr("Kein Speicher");
+        return nullptr;
       }
-      if (!buf) err = tr("Kein Speicher");
-      else if (len < 4 || buf[0] != 0xFF || buf[1] != 0xD8) {
-        err = tr("Kein JPEG-Bild");
-        heap_caps_free(buf);
-        buf = nullptr;
-      }
+      s_http_base = base;
     }
+    esp_http_client_set_url(s_http, url.c_str());
+    esp_http_client_set_user_data(s_http, &body);
+    std::string auth = "Bearer " + tok;
+    esp_http_client_set_header(s_http, "Authorization", auth.c_str());
+    body.len = 0;
+    body.fail = false;
+    r = esp_http_client_perform(s_http);
+    if (r == ESP_OK) status = esp_http_client_get_status_code(s_http);
+    esp_http_client_set_user_data(s_http, nullptr);
+    if (r != ESP_OK) http_drop();
   }
-  esp_http_client_close(c);
-  esp_http_client_cleanup(c);
-  return buf;
+  if (r != ESP_OK) {
+    err = tr("Home Assistant nicht erreichbar");
+  } else if (status != 200) {
+    err = status == 401 ? std::string(tr("Token abgelehnt")) : status == 404 ? std::string(tr("Kamera nicht gefunden"))
+          : std::string(tr("Kein Bild")) + " (HTTP " + std::to_string(status) + ")";
+  } else if (body.fail) {
+    err = tr("Bild zu groß");
+  } else if (body.len < 4 || body.buf[0] != 0xFF || body.buf[1] != 0xD8) {
+    err = tr("Kein JPEG-Bild");
+  } else {
+    len = body.len;
+    return body.buf;
+  }
+  if (body.buf) heap_caps_free(body.buf);
+  return nullptr;
 }
 
 // Ein Durchgang des Decoders: sw/sh = Zielgroesse (0 = Originalgroesse)
@@ -189,7 +224,10 @@ void task(void *) {
           stop = true;
         }
       }
-      if (stop) vTaskDelete(nullptr);
+      if (stop) {
+        http_drop();
+        vTaskDelete(nullptr);
+      }
       vTaskDelay(pdMS_TO_TICKS(40));
       continue;
     }

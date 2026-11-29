@@ -39,105 +39,120 @@
 {"Port 6053 lässt sich nicht öffnen", "Cannot open port 6053"},  // src/esph.cpp:699
 {"Home Assistant will verschlüsseln – bitte ohne Schlüssel einrichten", "Home Assistant wants encryption – please set up without a key"},  // src/esph.cpp:742
 {"Nicht eingerichtet", "Not set up"},  // src/ha.cpp:69
-{"Token abgelehnt – in Home Assistant ein neues Token erzeugen", "Token rejected – create a new token in Home Assistant"},  // src/ha.cpp:225
-{"Adresse ungültig", "Invalid address"},  // src/ha.cpp:382
-{"Verbinde mit %s …", "Connecting to %s …"},  // src/ha.cpp:395
-{"Getrennt, verbinde neu …", "Disconnected, reconnecting …"},  // src/ha.cpp:476
-{"%s:%d nicht erreichbar", "%s:%d not reachable"},  // src/ha.cpp:478
-{"Warte auf WLAN …", "Waiting for Wi-Fi …"},  // src/ha.cpp:525
-{"nicht erreichbar", "not reachable"},  // src/ha.cpp:588
-{"Alarm", "Alarm"},  // src/ha.cpp:595
-{"OK", "OK"},  // src/ha.cpp:595
-{"Update da", "Update available"},  // src/ha.cpp:599
-{"An", "On"},  // src/ha.cpp:600
-{"Aus", "Off"},  // src/ha.cpp:600
-{"offen", "open"},  // src/ha.cpp:603
-{"zu", "closed"},  // src/ha.cpp:604
-{"öffnet …", "opening …"},  // src/ha.cpp:605
-{"schließt …", "closing …"},  // src/ha.cpp:606
-{"verriegelt", "locked"},  // src/ha.cpp:609
-{"entriegelt", "unlocked"},  // src/ha.cpp:610
-{"verriegelt …", "locking …"},  // src/ha.cpp:611
-{"entriegelt …", "unlocking …"},  // src/ha.cpp:612
-{"klemmt", "jammed"},  // src/ha.cpp:613
-{"Heizen", "Heat"},  // src/ha.cpp:618
-{"Kühlen", "Cool"},  // src/ha.cpp:619
-{"Heizen/Kühlen", "Heat/cool"},  // src/ha.cpp:620
-{"Automatik", "Auto"},  // src/ha.cpp:621
-{"Entfeuchten", "Dry"},  // src/ha.cpp:622
-{"Lüften", "Fan"},  // src/ha.cpp:623
-{"Eco", "Eco"},  // src/ha.cpp:624
-{"spielt", "playing"},  // src/ha.cpp:627
-{"Pause", "Pause"},  // src/ha.cpp:628
-{"bereit", "idle"},  // src/ha.cpp:629
-{"Standby", "Standby"},  // src/ha.cpp:630
-{"lädt …", "loading …"},  // src/ha.cpp:631
-{"zu Hause", "home"},  // src/ha.cpp:634
-{"unterwegs", "away"},  // src/ha.cpp:635
-{"unscharf", "disarmed"},  // src/ha.cpp:638
-{"scharf (zu Hause)", "armed (home)"},  // src/ha.cpp:639
-{"scharf (abwesend)", "armed (away)"},  // src/ha.cpp:640
-{"scharf (Nacht)", "armed (night)"},  // src/ha.cpp:641
-{"wird scharf …", "arming …"},  // src/ha.cpp:642
-{"Verzögerung …", "pending …"},  // src/ha.cpp:643
-{"ALARM", "ALARM"},  // src/ha.cpp:644
-{"arbeitet", "working"},  // src/ha.cpp:647
-{"in der Station", "docked"},  // src/ha.cpp:648
-{"fährt zurück", "returning"},  // src/ha.cpp:649
-{"Fehler", "Fault"},  // src/ha.cpp:652
-{"läuft", ""},  // src/ha.cpp:665
-{"Licht", "Light"},  // src/ha.cpp:877
-{"Schalter", "Switch"},  // src/ha.cpp:877
-{"Ziel ", "Target"},  // src/ha.cpp:977
-{"Tippen zum Starten", "Tap to start"},  // src/ha.cpp:1005
-{"ausgeschaltet", "switched off"},  // src/ha.cpp:1007
-{"Akku ", "Battery "},  // src/ha.cpp:1022
-{"Kamera", "Camera"},  // src/ha.cpp:1051
-{"eigenes Zigbee-Gerät", "own Zigbee device"},  // src/ha.cpp:1059
-{"nicht in Home Assistant", "not in Home Assistant"},  // src/ha.cpp:1059
-{"Home Assistant nicht verbunden", "Home Assistant not connected"},  // src/ha.cpp:1059
-{"Home Assistant ist nicht verbunden.", "Home Assistant is not connected."},  // src/ha.cpp:1073
-{"Betriebsart", "Mode"},  // src/ha.cpp:1141
-{"Stopp", "Stop"},  // src/ha.cpp:1155
-{"Öffnen", "Open"},  // src/ha.cpp:1164
-{"Zurück", "Back"},  // src/ha.cpp:1166
-{"Weiter", "Next"},  // src/ha.cpp:1168
-{"Quelle", "Source"},  // src/ha.cpp:1172
-{"Voreinstellung", "Preset"},  // src/ha.cpp:1188
-{"Auswahl", "Selection"},  // src/ha.cpp:1202
-{"Anlagen mit Code lassen sich hier nicht schalten.", "Alarm panels with a code cannot be operated here."},  // src/ha.cpp:1224
-{"Auslösen", "Trigger"},  // src/ha.cpp:1229
-{"Abbrechen", "Cancel"},  // src/ha.cpp:1234
-{"Zurücksetzen", "Reset"},  // src/ha.cpp:1238
-{"Art", "Type"},  // src/ha.cpp:1250
-{"Entität", "Entity"},  // src/ha.cpp:1253
-{"Home Assistant nicht eingerichtet", "Home Assistant not set up"},  // src/ha_cam.cpp:47
-{"Kein Speicher", "Out of memory"},  // src/ha_cam.cpp:58
-{"Bearer ", ""},  // src/ha_cam.cpp:61
-{"Authorization", ""},  // src/ha_cam.cpp:62
-{"Home Assistant nicht erreichbar", "Home Assistant not reachable"},  // src/ha_cam.cpp:65
-{"Token abgelehnt", "Token rejected"},  // src/ha_cam.cpp:70
-{"Kamera nicht gefunden", "Camera not found"},  // src/ha_cam.cpp:70
-{"Kein Bild", "No image"},  // src/ha_cam.cpp:71
-{" (HTTP ", ""},  // src/ha_cam.cpp:71
-{"Bild zu groß", "Image too large"},  // src/ha_cam.cpp:73
-{"Kein JPEG-Bild", "Not a JPEG image"},  // src/ha_cam.cpp:91
-{"Bild nicht lesbar (progressives JPEG?)", "Cannot read the image (progressive JPEG?)"},  // src/ha_cam.cpp:145
-{"Bild nicht lesbar", "Cannot read the image"},  // src/ha_cam.cpp:159
-{"hPa", ""},  // src/ha_mqtt.cpp:180
-{"kWh", "kWh"},  // src/ha_mqtt.cpp:185
-{"'] in [true, 'ON', 'on', 1]", ""},  // src/ha_mqtt.cpp:298
-{"MQTT ", ""},  // src/main.cpp:87
-{" · HA ", ""},  // src/main.cpp:90
-{" · Zigbee-Modul ", " · Zigbee module "},  // src/main.cpp:93
-{" · Panel-WLAN ", " · Panel Wi-Fi "},  // src/main.cpp:97
-{" Teilnehmer", " clients"},  // src/main.cpp:97
-{" · Sockets ", ""},  // src/main.cpp:100
-{" (TCP ", ""},  // src/main.cpp:100
-{", UDP ", ""},  // src/main.cpp:101
-{"Sockets fast voll (", "Sockets almost full ("},  // src/main.cpp:115
-{"nach 10 s", "after 10 s"},  // src/main.cpp:210
-{"nach 60 s", "after 60 s"},  // src/main.cpp:211
+{"Token abgelehnt – in Home Assistant ein neues Token erzeugen", "Token rejected – create a new token in Home Assistant"},  // src/ha.cpp:304
+{"Adresse ungültig", "Invalid address"},  // src/ha.cpp:479
+{"Verbinde mit %s …", "Connecting to %s …"},  // src/ha.cpp:492
+{"Getrennt, verbinde neu …", "Disconnected, reconnecting …"},  // src/ha.cpp:577
+{"%s:%d nicht erreichbar", "%s:%d not reachable"},  // src/ha.cpp:579
+{"Warte auf WLAN …", "Waiting for Wi-Fi …"},  // src/ha.cpp:626
+{"nicht erreichbar", "not reachable"},  // src/ha.cpp:689
+{"Alarm", "Alarm"},  // src/ha.cpp:696
+{"OK", "OK"},  // src/ha.cpp:696
+{"Update da", "Update available"},  // src/ha.cpp:700
+{"An", "On"},  // src/ha.cpp:701
+{"Aus", "Off"},  // src/ha.cpp:701
+{"offen", "open"},  // src/ha.cpp:704
+{"zu", "closed"},  // src/ha.cpp:705
+{"öffnet …", "opening …"},  // src/ha.cpp:706
+{"schließt …", "closing …"},  // src/ha.cpp:707
+{"verriegelt", "locked"},  // src/ha.cpp:710
+{"entriegelt", "unlocked"},  // src/ha.cpp:711
+{"verriegelt …", "locking …"},  // src/ha.cpp:712
+{"entriegelt …", "unlocking …"},  // src/ha.cpp:713
+{"klemmt", "jammed"},  // src/ha.cpp:714
+{"Heizen", "Heat"},  // src/ha.cpp:719
+{"Kühlen", "Cool"},  // src/ha.cpp:720
+{"Heizen/Kühlen", "Heat/cool"},  // src/ha.cpp:721
+{"Automatik", "Auto"},  // src/ha.cpp:722
+{"Entfeuchten", "Dry"},  // src/ha.cpp:723
+{"Lüften", "Fan"},  // src/ha.cpp:724
+{"Eco", "Eco"},  // src/ha.cpp:725
+{"spielt", "playing"},  // src/ha.cpp:728
+{"Pause", "Pause"},  // src/ha.cpp:729
+{"bereit", "idle"},  // src/ha.cpp:730
+{"Standby", "Standby"},  // src/ha.cpp:731
+{"lädt …", "loading …"},  // src/ha.cpp:732
+{"zu Hause", "home"},  // src/ha.cpp:735
+{"unterwegs", "away"},  // src/ha.cpp:736
+{"unscharf", "disarmed"},  // src/ha.cpp:739
+{"scharf (zu Hause)", "armed (home)"},  // src/ha.cpp:740
+{"scharf (abwesend)", "armed (away)"},  // src/ha.cpp:741
+{"scharf (Nacht)", "armed (night)"},  // src/ha.cpp:742
+{"wird scharf …", "arming …"},  // src/ha.cpp:743
+{"Verzögerung …", "pending …"},  // src/ha.cpp:744
+{"ALARM", "ALARM"},  // src/ha.cpp:745
+{"arbeitet", "working"},  // src/ha.cpp:748
+{"in der Station", "docked"},  // src/ha.cpp:749
+{"fährt zurück", "returning"},  // src/ha.cpp:750
+{"Fehler", "Fault"},  // src/ha.cpp:753
+{"läuft", ""},  // src/ha.cpp:766
+{"Licht", "Light"},  // src/ha.cpp:978
+{"Schalter", "Switch"},  // src/ha.cpp:978
+{"kW", ""},  // src/ha.cpp:1039
+{"Energie: %s%s", ""},  // src/ha.cpp:1046
+{"Einstellungen geladen", ""},  // src/ha.cpp:1046
+{"noch keine Antwort", ""},  // src/ha.cpp:1046
+{" (Fehler)", ""},  // src/ha.cpp:1047
+{"Netz", "Grid"},  // src/ha.cpp:1049
+{"Solar", "Solar"},  // src/ha.cpp:1049
+{"Batterie", "Battery"},  // src/ha.cpp:1049
+{"Haus", ""},  // src/ha.cpp:1049
+{"  %s %c %s = %s %s", ""},  // src/ha.cpp:1055
+{"(kein Wert)", ""},  // src/ha.cpp:1056
+{"  Ladestand %s = %s", ""},  // src/ha.cpp:1061
+{"  roh: %s", ""},  // src/ha.cpp:1065
+{"Home Assistant ist nicht verbunden.", "Home Assistant is not connected."},  // src/ha.cpp:1075
+{"In Home Assistant sind unter Einstellungen > Dashboards > Energie keine Leistungssensoren eingetragen.", "No power sensors are configured in Home Assistant under Settings > Dashboards > Energy."},  // src/ha.cpp:1080
+{"Energiefluss", "Energy flow"},  // src/ha.cpp:1137
+{"Ziel ", "Target"},  // src/ha.cpp:1183
+{"Tippen zum Starten", "Tap to start"},  // src/ha.cpp:1211
+{"ausgeschaltet", "switched off"},  // src/ha.cpp:1213
+{"Akku ", "Battery "},  // src/ha.cpp:1228
+{"Kamera", "Camera"},  // src/ha.cpp:1257
+{"eigenes Zigbee-Gerät", "own Zigbee device"},  // src/ha.cpp:1265
+{"nicht in Home Assistant", "not in Home Assistant"},  // src/ha.cpp:1265
+{"Home Assistant nicht verbunden", "Home Assistant not connected"},  // src/ha.cpp:1265
+{"Betriebsart", "Mode"},  // src/ha.cpp:1347
+{"Stopp", "Stop"},  // src/ha.cpp:1361
+{"Öffnen", "Open"},  // src/ha.cpp:1370
+{"Zurück", "Back"},  // src/ha.cpp:1372
+{"Weiter", "Next"},  // src/ha.cpp:1374
+{"Quelle", "Source"},  // src/ha.cpp:1378
+{"Voreinstellung", "Preset"},  // src/ha.cpp:1394
+{"Auswahl", "Selection"},  // src/ha.cpp:1408
+{"Anlagen mit Code lassen sich hier nicht schalten.", "Alarm panels with a code cannot be operated here."},  // src/ha.cpp:1430
+{"Auslösen", "Trigger"},  // src/ha.cpp:1435
+{"Abbrechen", "Cancel"},  // src/ha.cpp:1440
+{"Zurücksetzen", "Reset"},  // src/ha.cpp:1444
+{"Art", "Type"},  // src/ha.cpp:1456
+{"Entität", "Entity"},  // src/ha.cpp:1459
+{"Home Assistant nicht eingerichtet", "Home Assistant not set up"},  // src/ha_cam.cpp:85
+{"Kein Speicher", "Out of memory"},  // src/ha_cam.cpp:104
+{"Bearer ", ""},  // src/ha_cam.cpp:111
+{"Authorization", ""},  // src/ha_cam.cpp:112
+{"Home Assistant nicht erreichbar", "Home Assistant not reachable"},  // src/ha_cam.cpp:121
+{"Token abgelehnt", "Token rejected"},  // src/ha_cam.cpp:123
+{"Kamera nicht gefunden", "Camera not found"},  // src/ha_cam.cpp:123
+{"Kein Bild", "No image"},  // src/ha_cam.cpp:124
+{" (HTTP ", ""},  // src/ha_cam.cpp:124
+{"Bild zu groß", "Image too large"},  // src/ha_cam.cpp:126
+{"Kein JPEG-Bild", "Not a JPEG image"},  // src/ha_cam.cpp:128
+{"Bild nicht lesbar (progressives JPEG?)", "Cannot read the image (progressive JPEG?)"},  // src/ha_cam.cpp:180
+{"Bild nicht lesbar", "Cannot read the image"},  // src/ha_cam.cpp:194
+{"hPa", ""},  // src/ha_mqtt.cpp:190
+{"kWh", "kWh"},  // src/ha_mqtt.cpp:195
+{"'] in [true, 'ON', 'on', 1]", ""},  // src/ha_mqtt.cpp:308
+{"MQTT ", ""},  // src/main.cpp:88
+{" · HA ", ""},  // src/main.cpp:91
+{" · Zigbee-Modul ", " · Zigbee module "},  // src/main.cpp:94
+{" · Panel-WLAN ", " · Panel Wi-Fi "},  // src/main.cpp:98
+{" Teilnehmer", " clients"},  // src/main.cpp:98
+{" · Sockets ", ""},  // src/main.cpp:101
+{" (TCP ", ""},  // src/main.cpp:101
+{", UDP ", ""},  // src/main.cpp:102
+{"Sockets fast voll (", "Sockets almost full ("},  // src/main.cpp:116
+{"nach 10 s", "after 10 s"},  // src/main.cpp:212
+{"nach 60 s", "after 60 s"},  // src/main.cpp:213
 {"Internet", "Internet"},  // src/net.cpp:109
 {"Uhrenchip", "RTC chip"},  // src/net.cpp:129
 {"WLAN ausgeschaltet", "Wi-Fi switched off"},  // src/net.cpp:131
@@ -157,6 +172,30 @@
 {"USB, Akku voll", "USB, battery full"},  // src/power.cpp:61
 {"Akkubetrieb", "on battery"},  // src/power.cpp:62
 {"wird ermittelt …", "detecting …"},  // src/power.cpp:63
+{"Gerät fehlt: ", ""},  // src/rules.cpp:296
+{"Gerät lässt sich nicht schalten", ""},  // src/rules.cpp:303
+{"Gerät ist nicht dimmbar", ""},  // src/rules.cpp:320
+{"Regel fehlt: ", "Rule missing: "},  // src/rules.cpp:331
+{"Regel „%s“ an", "Rule “%s” on"},  // src/rules.cpp:336
+{"Regel „%s“ aus", "Rule “%s” off"},  // src/rules.cpp:336
+{"  Fehler: ", ""},  // src/rules.cpp:348
+{"  Regel \"", ""},  // src/rules.cpp:354
+{"\": ausgeschaltet", ""},  // src/rules.cpp:354
+{"\": Bedingung nicht erfuellt", ""},  // src/rules.cpp:358
+{"\" ausgeloest", ""},  // src/rules.cpp:361
+{"Zigbee ", ""},  // src/rules.cpp:373
+{"Regeln zu gross (max. 64 KB)", "Rules too large (max. 64 KB)"},  // src/rules.cpp:521
+{"Speichern fehlgeschlagen (Dateisystem)", ""},  // src/rules.cpp:529
+{"Fehler: ", ""},  // src/rules.cpp:564
+{"wartet noch %d:%02d", ""},  // src/rules.cpp:568
+{"noch nicht ausgelöst", ""},  // src/rules.cpp:571
+{"zuletzt vor %d s", ""},  // src/rules.cpp:574
+{"zuletzt vor %d min", ""},  // src/rules.cpp:575
+{"zuletzt vor %d h", ""},  // src/rules.cpp:576
+{"Regeln: %u", ""},  // src/rules.cpp:581
+{"  [%u] %s", ""},  // src/rules.cpp:585
+{"Letzte Ereignisse:", ""},  // src/rules.cpp:587
+{"Regeln sind in dieser Firmware nicht eingebaut", "Rules are not included in this firmware"},  // src/rules.cpp:609
 {"nicht geprüft", "not checked"},  // src/sdcard.cpp:20
 {"kein Kartenleser", "no card reader"},  // src/sdcard.cpp:29
 {"Karte nicht lesbar (FAT32 oder exFAT nötig)", "Card not readable (FAT32 or exFAT required)"},  // src/sdcard.cpp:47
@@ -215,38 +254,37 @@
 {"Die Zeichen # und + sind nicht erlaubt", "The characters # and + are not allowed"},  // src/z2m.cpp:1104
 {"Name darf nicht auf /Zahl enden", "Name must not end with /number"},  // src/z2m.cpp:1108
 {"Gerät nicht gefunden", "Device not found"},  // src/z2m.cpp:1115
-{"Modul gestartet", "Module started"},  // src/zb_direct.cpp:137
-{"Geraet angemeldet: ", "Device joined: "},  // src/zb_direct.cpp:176
-{" (bekannt)", " (known)"},  // src/zb_direct.cpp:176
-{" – wird abgefragt", " – being interviewed"},  // src/zb_direct.cpp:176
-{"Geraet abgemeldet: ", "Device left: "},  // src/zb_direct.cpp:186
-{"Nicht gesetzt: ", "Not set: "},  // src/zb_direct.cpp:247
-{"Treiber: ", "Driver: "},  // src/zb_direct.cpp:268
-{"Kein Treiber gefunden", "No driver found"},  // src/zb_direct.cpp:272
-{"Anlernen offen (", "Pairing open ("},  // src/zb_direct.cpp:277
-{"Anlernen geschlossen", "Pairing closed"},  // src/zb_direct.cpp:277
-{" % rF", " % RH"},  // src/zb_direct.cpp:548
-{" kWh", ""},  // src/zb_direct.cpp:549
-{" lx", ""},  // src/zb_direct.cpp:550
-{"kurz", "short"},  // src/zb_direct.cpp:560
-{"doppelt", "double"},  // src/zb_direct.cpp:560
-{"lang", "long"},  // src/zb_direct.cpp:560
-{"Taste ", "Button "},  // src/zb_direct.cpp:561
-{"Bewegung", ""},  // src/zb_direct.cpp:576
-{"ruhig", "clear"},  // src/zb_direct.cpp:576
-{"Wasser!", "Water!"},  // src/zb_direct.cpp:577
-{"trocken", "dry"},  // src/zb_direct.cpp:577
-{"Batterie", "Battery"},  // src/zb_direct.cpp:579
-{"Werte", "Values"},  // src/zb_direct.cpp:623
-{"Netz wird neu gebildet", "Network is being re-formed"},  // src/zb_direct.cpp:699
-{"Zigbee: Anlernen %d s angefordert", ""},  // src/zb_direct.cpp:1004
-{"Zigbee: Anlernen schliessen", ""},  // src/zb_direct.cpp:1004
-{"Zigbee: Zustaende angefordert", ""},  // src/zb_direct.cpp:1009
-{"Zigbee: \"%s\" ans Modul gesendet (Ergebnis mit \"zb\" unter log)", ""},  // src/zb_direct.cpp:1015
-{"Zigbee: Mitschrift Schalten %s", ""},  // src/zb_direct.cpp:1034
-{"Zigbee: Diagnose im Modul %s (Ausgabe mit \"zb\" unter log)", ""},  // src/zb_direct.cpp:1042
-{"raw ", ""},  // src/zb_direct.cpp:1045
-{"Zigbee: gesendet %s", ""},  // src/zb_direct.cpp:1047
+{"Modul gestartet", "Module started"},  // src/zb_direct.cpp:138
+{"Geraet angemeldet: ", "Device joined: "},  // src/zb_direct.cpp:177
+{" (bekannt)", " (known)"},  // src/zb_direct.cpp:177
+{" – wird abgefragt", " – being interviewed"},  // src/zb_direct.cpp:177
+{"Geraet abgemeldet: ", "Device left: "},  // src/zb_direct.cpp:187
+{"Nicht gesetzt: ", "Not set: "},  // src/zb_direct.cpp:248
+{"Treiber: ", "Driver: "},  // src/zb_direct.cpp:269
+{"Kein Treiber gefunden", "No driver found"},  // src/zb_direct.cpp:273
+{"Anlernen offen (", "Pairing open ("},  // src/zb_direct.cpp:278
+{"Anlernen geschlossen", "Pairing closed"},  // src/zb_direct.cpp:278
+{" % rF", " % RH"},  // src/zb_direct.cpp:555
+{" kWh", ""},  // src/zb_direct.cpp:556
+{" lx", ""},  // src/zb_direct.cpp:557
+{"kurz", "short"},  // src/zb_direct.cpp:567
+{"doppelt", "double"},  // src/zb_direct.cpp:567
+{"lang", "long"},  // src/zb_direct.cpp:567
+{"Taste ", "Button "},  // src/zb_direct.cpp:568
+{"Bewegung", ""},  // src/zb_direct.cpp:583
+{"ruhig", "clear"},  // src/zb_direct.cpp:583
+{"Wasser!", "Water!"},  // src/zb_direct.cpp:584
+{"trocken", "dry"},  // src/zb_direct.cpp:584
+{"Werte", "Values"},  // src/zb_direct.cpp:630
+{"Netz wird neu gebildet", "Network is being re-formed"},  // src/zb_direct.cpp:706
+{"Zigbee: Anlernen %d s angefordert", ""},  // src/zb_direct.cpp:1011
+{"Zigbee: Anlernen schliessen", ""},  // src/zb_direct.cpp:1011
+{"Zigbee: Zustaende angefordert", ""},  // src/zb_direct.cpp:1016
+{"Zigbee: \"%s\" ans Modul gesendet (Ergebnis mit \"zb\" unter log)", ""},  // src/zb_direct.cpp:1022
+{"Zigbee: Mitschrift Schalten %s", ""},  // src/zb_direct.cpp:1041
+{"Zigbee: Diagnose im Modul %s (Ausgabe mit \"zb\" unter log)", ""},  // src/zb_direct.cpp:1049
+{"raw ", ""},  // src/zb_direct.cpp:1052
+{"Zigbee: gesendet %s", ""},  // src/zb_direct.cpp:1054
 {"WLAN verbinden …", "Connecting to Wi-Fi …"},  // src/ui/ui_boot.cpp:36
 {"Mit Home Assistant verbinden …", "Connecting to Home Assistant …"},  // src/ui/ui_boot.cpp:36
 {"Geräte und Entitäten laden …", "Loading devices and entities …"},  // src/ui/ui_boot.cpp:36
@@ -261,45 +299,47 @@
 {"Sättigung", "Saturation"},  // src/ui/ui_detail.cpp:315
 {"Schaltbares Gerät ohne weitere Einstellungen.", "Switchable device without further settings."},  // src/ui/ui_detail.cpp:349
 {"Diese Lampe lässt sich nur ein- und ausschalten.", "This light can only be switched on and off."},  // src/ui/ui_detail.cpp:350
-{"Ausführen", "Run"},  // src/ui/ui_ha.cpp:73
-{"Bild wird geholt …", "Fetching image …"},  // src/ui/ui_ha.cpp:288
-{"Tippen zum Schließen", "Tap to close"},  // src/ui/ui_ha.cpp:298
+{"Energiefluss wird geladen …", "Loading energy flow …"},  // src/ui/ui_energy.cpp:187
+{"Ausführen", "Run"},  // src/ui/ui_ha.cpp:77
+{"Bild wird geholt …", "Fetching image …"},  // src/ui/ui_ha.cpp:308
+{"Tippen zum Schließen", "Tap to close"},  // src/ui/ui_ha.cpp:318
+{"Kamera: Vollbild %s, Bilder gezeigt %u, letztes Bild nach %u ms", ""},  // src/ui/ui_ha.cpp:500
 {"ABC", "ABC"},  // src/ui/ui_input.cpp:11
 {"Übernehmen", "Apply"},  // src/ui/ui_input.cpp:145
 {"Zigbee-Modul nicht verbunden", "Zigbee module not connected"},  // src/ui/ui_main.cpp:21
 {"nicht verfügbar", "not available"},  // src/ui/ui_main.cpp:23
 {"Unbekanntes Gerät", "Unknown device"},  // src/ui/ui_main.cpp:88
-{"Keine Verbindung zum MQTT-Broker.", "No connection to the MQTT broker."},  // src/ui/ui_main.cpp:280
-{"Noch keine Verbindung zum MQTT-Broker.", "No connection to the MQTT broker yet."},  // src/ui/ui_main.cpp:515
-{"Geräte wurden verteilt. Feinschliff im Browser-Editor.", "Devices have been arranged. Fine-tune in the browser editor."},  // src/ui/ui_main.cpp:519
-{"Willkommen", "Welcome"},  // src/ui/ui_main.cpp:542
-{"Verbinde das Display hier mit deinem WLAN – oder wähle am Handy das WLAN „%s“ (Passwort %s): dort öffnet sich die Einrichtung von selbst, sonst http://4.3.2.1/ aufrufen.", "Connect the display to your Wi-Fi here – or choose the Wi-Fi “%s” on your phone (password %s): the setup opens by itself there, otherwise open http://4.3.2.1/."},  // src/ui/ui_main.cpp:544
-{"Home Assistant einrichten", "Set up Home Assistant"},  // src/ui/ui_main.cpp:551
-{"Öffne im Browser http://%s/ und trage unter Einstellungen → Home Assistant die Adresse und ein langlebiges Zugangs-Token ein (in Home Assistant: Profil → Sicherheit).", "Open http://%s/ in the browser and enter the address and a long-lived access token under Settings → Home Assistant (in Home Assistant: profile → Security)."},  // src/ui/ui_main.cpp:553
-{"Kein MQTT-Broker eingerichtet", "No MQTT broker set up"},  // src/ui/ui_main.cpp:560
-{"MQTT ist eingeschaltet, aber es ist noch kein Broker eingerichtet. Unter Einstellungen → MQTT die Adresse eintragen oder MQTT ausschalten, wenn du es nicht brauchst.", "MQTT is switched on, but no broker is set up yet. Under Settings → MQTT enter the address or switch MQTT off if you don’t need it."},  // src/ui/ui_main.cpp:561
-{"Panel-WLAN ist bereit", "Panel Wi-Fi is ready"},  // src/ui/ui_main.cpp:566
-{"Verbinde den SMHUB Nano im WLAN-Menü mit „%s“, Passwort %s. Das Panel findet den MQTT-Broker darauf von selbst. Stand: %s", "Connect the SMHUB Nano in its Wi-Fi menu to “%s”, password %s. The panel finds the MQTT broker on it automatically. Status: %s"},  // src/ui/ui_main.cpp:568
-{"Noch keine Geräte auf dem Panel", "No devices on the panel yet"},  // src/ui/ui_main.cpp:575
-{"Ordne sie im Browser an: http://%s/ – oder lass alle Lampen und Schalter automatisch verteilen.", "Arrange them in the browser: http://%s/ – or let all lights and switches be placed automatically."},  // src/ui/ui_main.cpp:576
-{"Diese Seite ist leer", "This page is empty"},  // src/ui/ui_main.cpp:582
-{"Zieh im Editor unter http://%s/ Geräte auf diese Seite.", "Drag devices onto this page in the editor at http://%s/."},  // src/ui/ui_main.cpp:583
-{"Netzwerk einrichten", "Set up network"},  // src/ui/ui_main.cpp:599
-{"Status", "Status"},  // src/ui/ui_main.cpp:600
-{"MQTT einrichten", "Set up MQTT"},  // src/ui/ui_main.cpp:601
-{"Adresse anzeigen", "Show address"},  // src/ui/ui_main.cpp:602
-{"Automatisch anordnen", "Arrange automatically"},  // src/ui/ui_main.cpp:604
-{"Zustand", "State"},  // src/ui/ui_main.cpp:648
-{"Modell", "Model"},  // src/ui/ui_main.cpp:651
-{"Kein WLAN: %s  –  antippen, um ein Netz zu wählen", "No Wi-Fi: %s  –  tap to choose a network"},  // src/ui/ui_main.cpp:723
-{"Nur am Display bedienbar.", "Can only be operated on the display."},  // src/ui/ui_main.cpp:857
-{"Gerät nicht gefunden.", "Device not found."},  // src/ui/ui_main.cpp:862
-{"Kein Schalter.", "Not a switch."},  // src/ui/ui_main.cpp:875
-{"Neues Zigbee-Gerät – Kachel angelegt.", "New Zigbee device – tile created."},  // src/ui/ui_main.cpp:1080
-{"Neue Zigbee-Geräte – Kacheln angelegt.", "New Zigbee devices – tiles created."},  // src/ui/ui_main.cpp:1080
-{"Das ist ein Zigbee-Gerät dieses Displays – bitte seine Zigbee-Kachel verwenden.", "This is a Zigbee device of this display – please use its Zigbee tile."},  // src/ui/ui_main.cpp:1139
-{"Diese Entität gibt es in Home Assistant nicht (mehr).", "This entity does not exist in Home Assistant (any more)."},  // src/ui/ui_main.cpp:1140
-{"Dieses Gerät ist gerade nicht verfügbar.", "This device is currently not available."},  // src/ui/ui_main.cpp:1143
+{"Keine Verbindung zum MQTT-Broker.", "No connection to the MQTT broker."},  // src/ui/ui_main.cpp:295
+{"Noch keine Verbindung zum MQTT-Broker.", "No connection to the MQTT broker yet."},  // src/ui/ui_main.cpp:530
+{"Geräte wurden verteilt. Feinschliff im Browser-Editor.", "Devices have been arranged. Fine-tune in the browser editor."},  // src/ui/ui_main.cpp:534
+{"Willkommen", "Welcome"},  // src/ui/ui_main.cpp:557
+{"Verbinde das Display hier mit deinem WLAN – oder wähle am Handy das WLAN „%s“ (Passwort %s): dort öffnet sich die Einrichtung von selbst, sonst http://4.3.2.1/ aufrufen.", "Connect the display to your Wi-Fi here – or choose the Wi-Fi “%s” on your phone (password %s): the setup opens by itself there, otherwise open http://4.3.2.1/."},  // src/ui/ui_main.cpp:559
+{"Home Assistant einrichten", "Set up Home Assistant"},  // src/ui/ui_main.cpp:566
+{"Öffne im Browser http://%s/ und trage unter Einstellungen → Home Assistant die Adresse und ein langlebiges Zugangs-Token ein (in Home Assistant: Profil → Sicherheit).", "Open http://%s/ in the browser and enter the address and a long-lived access token under Settings → Home Assistant (in Home Assistant: profile → Security)."},  // src/ui/ui_main.cpp:568
+{"Kein MQTT-Broker eingerichtet", "No MQTT broker set up"},  // src/ui/ui_main.cpp:575
+{"MQTT ist eingeschaltet, aber es ist noch kein Broker eingerichtet. Unter Einstellungen → MQTT die Adresse eintragen oder MQTT ausschalten, wenn du es nicht brauchst.", "MQTT is switched on, but no broker is set up yet. Under Settings → MQTT enter the address or switch MQTT off if you don’t need it."},  // src/ui/ui_main.cpp:576
+{"Panel-WLAN ist bereit", "Panel Wi-Fi is ready"},  // src/ui/ui_main.cpp:581
+{"Verbinde den SMHUB Nano im WLAN-Menü mit „%s“, Passwort %s. Das Panel findet den MQTT-Broker darauf von selbst. Stand: %s", "Connect the SMHUB Nano in its Wi-Fi menu to “%s”, password %s. The panel finds the MQTT broker on it automatically. Status: %s"},  // src/ui/ui_main.cpp:583
+{"Noch keine Geräte auf dem Panel", "No devices on the panel yet"},  // src/ui/ui_main.cpp:590
+{"Ordne sie im Browser an: http://%s/ – oder lass alle Lampen und Schalter automatisch verteilen.", "Arrange them in the browser: http://%s/ – or let all lights and switches be placed automatically."},  // src/ui/ui_main.cpp:591
+{"Diese Seite ist leer", "This page is empty"},  // src/ui/ui_main.cpp:597
+{"Zieh im Editor unter http://%s/ Geräte auf diese Seite.", "Drag devices onto this page in the editor at http://%s/."},  // src/ui/ui_main.cpp:598
+{"Netzwerk einrichten", "Set up network"},  // src/ui/ui_main.cpp:614
+{"Status", "Status"},  // src/ui/ui_main.cpp:615
+{"MQTT einrichten", "Set up MQTT"},  // src/ui/ui_main.cpp:616
+{"Adresse anzeigen", "Show address"},  // src/ui/ui_main.cpp:617
+{"Automatisch anordnen", "Arrange automatically"},  // src/ui/ui_main.cpp:619
+{"Zustand", "State"},  // src/ui/ui_main.cpp:663
+{"Modell", "Model"},  // src/ui/ui_main.cpp:666
+{"Kein WLAN: %s  –  antippen, um ein Netz zu wählen", "No Wi-Fi: %s  –  tap to choose a network"},  // src/ui/ui_main.cpp:739
+{"Nur am Display bedienbar.", "Can only be operated on the display."},  // src/ui/ui_main.cpp:873
+{"Gerät nicht gefunden.", "Device not found."},  // src/ui/ui_main.cpp:878
+{"Kein Schalter.", "Not a switch."},  // src/ui/ui_main.cpp:891
+{"Neues Zigbee-Gerät – Kachel angelegt.", "New Zigbee device – tile created."},  // src/ui/ui_main.cpp:1096
+{"Neue Zigbee-Geräte – Kacheln angelegt.", "New Zigbee devices – tiles created."},  // src/ui/ui_main.cpp:1096
+{"Das ist ein Zigbee-Gerät dieses Displays – bitte seine Zigbee-Kachel verwenden.", "This is a Zigbee device of this display – please use its Zigbee tile."},  // src/ui/ui_main.cpp:1156
+{"Diese Entität gibt es in Home Assistant nicht (mehr).", "This entity does not exist in Home Assistant (any more)."},  // src/ui/ui_main.cpp:1157
+{"Dieses Gerät ist gerade nicht verfügbar.", "This device is currently not available."},  // src/ui/ui_main.cpp:1160
 {"Sonntag", "Sunday"},  // src/ui/ui_saver.cpp:33
 {"Montag", "Monday"},  // src/ui/ui_saver.cpp:33
 {"Dienstag", "Tuesday"},  // src/ui/ui_saver.cpp:33
@@ -323,333 +363,338 @@
 {"Los!", "Go!"},  // src/ui/ui_saver.cpp:340
 {"Links gewinnt!", "Left wins!"},  // src/ui/ui_saver.cpp:402
 {"Rechts gewinnt!", "Right wins!"},  // src/ui/ui_saver.cpp:402
-{"Verbinde mit ", "Connect to"},  // src/ui/ui_settings.cpp:111
-{"Passwort für ", "Password for"},  // src/ui/ui_settings.cpp:116
-{"WLAN-Passwort eingeben. Mit dem Auge-Symbol wird es sichtbar.", "Enter the Wi-Fi password. The eye icon makes it visible."},  // src/ui/ui_settings.cpp:117
-{"Die Suche hat nicht geklappt. Bitte noch einmal auf „Netzwerke suchen“ tippen.", "The scan did not work. Please tap “Search networks” again."},  // src/ui/ui_settings.cpp:137
-{"Keine Netze gefunden. Das Panel unterstützt nur 2,4 GHz.", "No networks found. The panel only supports 2.4 GHz."},  // src/ui/ui_settings.cpp:138
-{"Suche nach Netzen …", "Searching for networks …"},  // src/ui/ui_settings.cpp:166
-{"Netzname (SSID)", "Network name (SSID)"},  // src/ui/ui_settings.cpp:172
-{"Name des verborgenen Netzes, genau wie im Router eingetragen.", "Name of the hidden network, exactly as set in the router."},  // src/ui/ui_settings.cpp:173
-{"Panel startet neu …", "Panel is restarting …"},  // src/ui/ui_settings.cpp:188
-{"Netzwerk", "Network"},  // src/ui/ui_settings.cpp:192
-{"Router", "Router"},  // src/ui/ui_settings.cpp:192
-{"Kombi", "Combined"},  // src/ui/ui_settings.cpp:192
-{"WLAN aus", "Wi-Fi off"},  // src/ui/ui_settings.cpp:192
-{"Panel und Hub hängen beide im Heimnetz.", "Panel and hub are both on the home network."},  // src/ui/ui_settings.cpp:193
-{"Panel öffnet ein eigenes WLAN für den Hub. Kein Heimnetz nötig.", "The panel opens its own Wi-Fi for the hub. No home network needed."},  // src/ui/ui_settings.cpp:194
-{"Eigenes WLAN für den Hub plus Heimnetz mit Internet-Weiterleitung.", "Own Wi-Fi for the hub plus home network with internet forwarding."},  // src/ui/ui_settings.cpp:195
-{"Kein WLAN: mehr Speicher, Bluetooth läuft ungestört. Kein MQTT, kein Editor.", ""},  // src/ui/ui_settings.cpp:196
-{"Das Panel wechselt in den %s-Modus und startet dafür neu.", "The panel switches to %s mode and restarts."},  // src/ui/ui_settings.cpp:204
-{"Betriebsart wechseln?", "Change operating mode?"},  // src/ui/ui_settings.cpp:205
-{"Wechseln und neu starten", "Change and restart"},  // src/ui/ui_settings.cpp:205
-{"Name des Panel-WLANs", "Panel Wi-Fi name"},  // src/ui/ui_settings.cpp:217
-{"Unter diesem Namen findet der Hub das Panel. Änderung gilt nach einem Neustart.", "The hub finds the panel under this name. Takes effect after a restart."},  // src/ui/ui_settings.cpp:218
-{"Passwort des Panel-WLANs", "Panel Wi-Fi password"},  // src/ui/ui_settings.cpp:222
-{"8 bis 63 Zeichen. Änderung gilt nach einem Neustart – der Hub muss dann neu verbunden werden.", "8 to 63 characters. Takes effect after a restart – the hub then has to reconnect."},  // src/ui/ui_settings.cpp:223
-{"Funkkanal (1–13)", "Radio channel (1–13)"},  // src/ui/ui_settings.cpp:227
-{"Möglichst weit weg vom Zigbee-Kanal: bei Zigbee 11 eignet sich WLAN 13, bei Zigbee 25 WLAN 1.", "As far as possible from the Zigbee channel: with Zigbee 11 use Wi-Fi 13, with Zigbee 25 use Wi-Fi 1."},  // src/ui/ui_settings.cpp:228
-{"Das Passwort braucht mindestens 8 Zeichen.", "The password needs at least 8 characters."},  // src/ui/ui_settings.cpp:242
-{"Bitte einen Kanal zwischen 1 und 13 wählen.", "Please choose a channel between 1 and 13."},  // src/ui/ui_settings.cpp:249
-{"Zugangspasswort zurücksetzen?", "Reset the access password?"},  // src/ui/ui_settings.cpp:270
-{"Das Passwort für Editor und Weboberfläche ist danach wieder „panelsat“. Beim nächsten Öffnen im Browser muss ein neues festgelegt werden. Angemeldete Browser werden abgemeldet.", "The password for editor and web interface is then “panelsat” again. A new one must be set the next time it is opened in the browser. Logged-in browsers are logged out."},  // src/ui/ui_settings.cpp:271
-{"Zurückgesetzt – im Browser ein neues Passwort festlegen.", "Reset – set a new password in the browser."},  // src/ui/ui_settings.cpp:275
-{"Aus (WLAN ausgeschaltet)", "Off (Wi-Fi switched off)"},  // src/ui/ui_settings.cpp:285
-{"Aus – zum Bearbeiten freigeben", "Off – enable to edit"},  // src/ui/ui_settings.cpp:286
-{"Läuft", "Running"},  // src/ui/ui_settings.cpp:288
-{"Läuft, aus in %lu min ohne Zugriff", "Running, off in %lu min without access"},  // src/ui/ui_settings.cpp:290
-{"Webinterface (Editor)", "Web interface (editor)"},  // src/ui/ui_settings.cpp:297
-{"Webinterface", "Web interface"},  // src/ui/ui_settings.cpp:298
-{"Immer an", "Always on"},  // src/ui/ui_settings.cpp:298
-{"Nur bei Bedarf", "On demand only"},  // src/ui/ui_settings.cpp:298
-{"Zugangspasswort", "Access password"},  // src/ui/ui_settings.cpp:302
-{"festgelegt – antippen zum Zurücksetzen", "set – tap to reset"},  // src/ui/ui_settings.cpp:302
-{"noch nicht festgelegt (beim ersten Öffnen im Browser)", "not set yet (when first opened in the browser)"},  // src/ui/ui_settings.cpp:302
-{"Webinterface beenden", "Stop web interface"},  // src/ui/ui_settings.cpp:306
-{"Webinterface freigeben", "Enable web interface"},  // src/ui/ui_settings.cpp:306
-{"„Nur bei Bedarf“ spart internen Speicher: Der Editor ist erst nach „freigeben“ erreichbar und schaltet sich nach 15 Minuten ohne Zugriff wieder ab.", "“On demand only” saves internal memory: the editor is only reachable after “enable” and switches off again after 15 minutes without access."},  // src/ui/ui_settings.cpp:310
-{"Tailscale (Beta)", "Tailscale (beta)"},  // src/ui/ui_settings.cpp:317
-{"Adresse im Tailnet", "Address in the tailnet"},  // src/ui/ui_settings.cpp:319
-{"Neue Betriebsart ist gespeichert und gilt nach dem Neustart.", "New operating mode is saved and takes effect after the restart."},  // src/ui/ui_settings.cpp:356
-{"Panel-WLAN", "Panel Wi-Fi"},  // src/ui/ui_settings.cpp:360
-{" (folgt dem Heimnetz)", " (follows the home network)"},  // src/ui/ui_settings.cpp:364
-{"Name", "Name"},  // src/ui/ui_settings.cpp:365
-{"Passwort", "Password"},  // src/ui/ui_settings.cpp:366
-{"Kanal", "Channel"},  // src/ui/ui_settings.cpp:367
-{"Am SMHUB Nano unter Einstellungen > WLAN dieses Netz wählen (2,4 GHz). Der Editor ist dann unter http://192.168.4.1/ erreichbar, wenn dein Handy ebenfalls verbunden ist.", "On the SMHUB Nano, choose this network under Settings > Wi-Fi (2.4 GHz). The editor is then reachable at http://192.168.4.1/ if your phone is connected too."},  // src/ui/ui_settings.cpp:369
-{"Heimnetz", "Home network"},  // src/ui/ui_settings.cpp:376
-{"Netzwerke suchen", "Search networks"},  // src/ui/ui_settings.cpp:386
-{"Verborgenes Netz", "Hidden network"},  // src/ui/ui_settings.cpp:387
-{"nicht gesetzt", "not set"},  // src/ui/ui_settings.cpp:402
-{"IP-Adresse oder Hostname des Brokers, z. B. 192.168.1.10 oder homeassistant.local", "IP address or host name of the broker, e.g. 192.168.1.10 or homeassistant.local"},  // src/ui/ui_settings.cpp:416
-{"Standard ist 1883.", "Default is 1883."},  // src/ui/ui_settings.cpp:420
-{"Leer lassen, wenn der Broker ohne Anmeldung arbeitet.", "Leave empty if the broker works without login."},  // src/ui/ui_settings.cpp:426
-{"Unter diesem Topic meldet das Display seine Geräte an Home Assistant. Vorgabe: open-simple-ha.", "The display announces its devices to Home Assistant under this topic. Default: open-simple-ha."},  // src/ui/ui_settings.cpp:435
-{"Gespeichert – verbinde mit dem Broker …", "Saved – connecting to the broker …"},  // src/ui/ui_settings.cpp:464
-{"MQTT-Broker", "MQTT broker"},  // src/ui/ui_settings.cpp:485
-{"Der Broker von Home Assistant (Add-on „Mosquitto broker“). Darüber meldet das Display seine Zigbee-Geräte, die Display-Helligkeit und den Ton an Home Assistant. Kacheln aus Home Assistant brauchen kein MQTT.", "The broker of Home Assistant (add-on “Mosquitto broker”). Through it the display reports its Zigbee devices, the display brightness and the sound to Home Assistant. Tiles from Home Assistant do not need MQTT."},  // src/ui/ui_settings.cpp:485
-{"MQTT verwenden", "Use MQTT"},  // src/ui/ui_settings.cpp:493
-{"MQTT ist aus: Home Assistant sieht die Zigbee-Geräte des Displays nicht. Kacheln aus Home Assistant laufen weiter.", "MQTT is off: Home Assistant does not see the Zigbee devices of the display. Tiles from Home Assistant keep working."},  // src/ui/ui_settings.cpp:504
-{"Broker im Panel-WLAN automatisch finden", "Find broker in the panel Wi-Fi automatically"},  // src/ui/ui_settings.cpp:515
-{"Speichern und verbinden", "Save and connect"},  // src/ui/ui_settings.cpp:531
-{"Display aus", "Display off"},  // src/ui/ui_settings.cpp:557
-{"Gerätename im Netzwerk", "Device name on the network"},  // src/ui/ui_settings.cpp:584
-{"Erreichbar als <name>.local. Erlaubt sind a–z, 0–9 und Bindestrich. Gilt nach einem Neustart.", "Reachable as <name>.local. Allowed are a–z, 0–9 and hyphen. Takes effect after a restart."},  // src/ui/ui_settings.cpp:585
-{"Wird nach dem nächsten Neustart übernommen.", "Applied after the next restart."},  // src/ui/ui_settings.cpp:599
-{"Das Dashboard bleibt gedimmt sichtbar. Ein LCD kann bei dauerhaft gleichem Bild einen Abdruck behalten.", "The dashboard stays visible, dimmed. An LCD can keep an imprint if the image never changes."},  // src/ui/ui_settings.cpp:628
-{"Bild schwarz, Beleuchtung aus. Schont das Display am meisten.", "Black picture, backlight off. Easiest on the display."},  // src/ui/ui_settings.cpp:629
-{"Uhrzeit und Datum, gedimmt. Die Uhr springt jede Minute an eine neue Stelle.", "Time and date, dimmed. The clock jumps to a new place every minute."},  // src/ui/ui_settings.cpp:630
-{"Ein Abzeichen mit Uhrzeit hüpft über den Bildschirm und wechselt an jedem Rand die Farbe. Ein eigenes Logo lädst du im Browser-Editor hoch.", "A badge with the time bounces across the screen and changes colour at every edge. Upload your own logo in the browser editor."},  // src/ui/ui_settings.cpp:631
-{"Zwei Schläger spielen von selbst Ball gegeneinander, oben steht der Punktestand.", "Two paddles play ball against each other by themselves, the score is shown at the top."},  // src/ui/ui_settings.cpp:633
-{"nicht gestellt", "not set"},  // src/ui/ui_settings.cpp:674
-{"Diesen Tag gibt es in dem Monat nicht.", "This day does not exist in that month."},  // src/ui/ui_settings.cpp:721
-{"Uhrzeit gestellt.", "Time set."},  // src/ui/ui_settings.cpp:726
-{"Datum und Uhrzeit", "Date and time"},  // src/ui/ui_settings.cpp:754
-{"Jan.", "Jan"},  // src/ui/ui_settings.cpp:772
-{"Feb.", "Feb"},  // src/ui/ui_settings.cpp:772
-{"Aug.", "Aug"},  // src/ui/ui_settings.cpp:772
-{"Sep.", "Sep"},  // src/ui/ui_settings.cpp:772
-{"Okt.", "Oct"},  // src/ui/ui_settings.cpp:772
-{"Nov.", "Nov"},  // src/ui/ui_settings.cpp:772
-{"Dez.", "Dec"},  // src/ui/ui_settings.cpp:772
-{"Anzeige", "Display"},  // src/ui/ui_settings.cpp:800
-{"Ruhezustand", "Screen saver"},  // src/ui/ui_settings.cpp:806
-{"Starten nach", "Start after"},  // src/ui/ui_settings.cpp:810
-{"Nie", "Never"},  // src/ui/ui_settings.cpp:810
-{"30 Sekunden", "30 seconds"},  // src/ui/ui_settings.cpp:810
-{"1 Minute", "1 minute"},  // src/ui/ui_settings.cpp:810
-{"2 Minuten", "2 minutes"},  // src/ui/ui_settings.cpp:810
-{"5 Minuten", "5 minutes"},  // src/ui/ui_settings.cpp:810
-{"10 Minuten", "10 minutes"},  // src/ui/ui_settings.cpp:810
-{"30 Minuten", "30 minutes"},  // src/ui/ui_settings.cpp:810
-{"Abdunkeln", "Dim"},  // src/ui/ui_settings.cpp:814
-{"Schwarz", "Black"},  // src/ui/ui_settings.cpp:814
-{"Dunkle Uhr", "Dark clock"},  // src/ui/ui_settings.cpp:814
-{"Hüpfendes Logo", "Bouncing logo"},  // src/ui/ui_settings.cpp:814
-{"Ball-Duell", "Ball duel"},  // src/ui/ui_settings.cpp:814
-{"Helligkeit im Ruhezustand", "Brightness in screen saver"},  // src/ui/ui_settings.cpp:820
-{"Helligkeit von Uhr und Logo", "Brightness of clock and logo"},  // src/ui/ui_settings.cpp:820
-{"Eigenes Logo beim Abprallen umfärben", "Recolour own logo when bouncing"},  // src/ui/ui_settings.cpp:828
-{"Vorschau", "Preview"},  // src/ui/ui_settings.cpp:838
-{"Uhrzeit", "Time"},  // src/ui/ui_settings.cpp:840
-{"Mit Internet stellt sich die Uhr selbst. Ohne Internet hier von Hand stellen – der Uhrenchip der Platine behält die Zeit auch ohne Strom.", "With internet the clock sets itself. Without internet set it here by hand – the board's RTC chip keeps the time even without power."},  // src/ui/ui_settings.cpp:845
-{"Mit Internet stellt sich die Uhr selbst, ebenso beim Öffnen des Editors im Browser. Ohne beides hier von Hand stellen. Ohne Uhrenchip geht die Zeit nach einem Stromausfall verloren.", "With internet the clock sets itself, also when the editor is opened in the browser. Without either, set it here by hand. Without an RTC chip the time is lost after a power failure."},  // src/ui/ui_settings.cpp:847
-{"Kopfleiste", "Top bar"},  // src/ui/ui_settings.cpp:853
-{"Nur das Einstellungs-Symbol zeigen", "Show only the settings icon"},  // src/ui/ui_settings.cpp:854
-{"Ohne Seitenreiter, Uhr und Statussymbole – Kacheln und Hintergrundbild reichen dann bis ganz nach oben. Zwischen den Seiten wechselst du durch Wischen; unten zeigen Punkte, auf welcher Seite du bist.", "Without page tabs, clock and status icons – tiles and background image then reach the very top. Swipe to change pages; dots at the bottom show which page you are on."},  // src/ui/ui_settings.cpp:855
-{"Netzwerkname", "Network name"},  // src/ui/ui_settings.cpp:858
-{"Gerät umbenennen", "Rename device"},  // src/ui/ui_settings.cpp:869
-{"Name in Home Assistant: ", "Name in Home Assistant: "},  // src/ui/ui_settings.cpp:870
-{". Der Name gilt nur für dieses Panel.", ". The name applies only to this panel."},  // src/ui/ui_settings.cpp:870
-{"Zigbee-Gerät ", "Zigbee device "},  // src/ui/ui_settings.cpp:875
-{"Name gespeichert.", "Name saved."},  // src/ui/ui_settings.cpp:887
-{"nicht gestartet", "not started"},  // src/ui/ui_settings.cpp:901
-{"nicht gefunden – Modul gesteckt und aufgespielt?", "not found – module plugged in and flashed?"},  // src/ui/ui_settings.cpp:902
-{"verbunden", "connected"},  // src/ui/ui_settings.cpp:903
-{" · Firmware ", " · firmware "},  // src/ui/ui_settings.cpp:903
-{"wird gebildet …", "forming …"},  // src/ui/ui_settings.cpp:907
-{"PAN 0x%04X · %s %d", ""},  // src/ui/ui_settings.cpp:909
-{"geschlossen", "closed"},  // src/ui/ui_settings.cpp:913
-{"offen, noch %d s", "open, %d s left"},  // src/ui/ui_settings.cpp:915
-{"Noch keine Meldungen.", "No messages yet."},  // src/ui/ui_settings.cpp:923
-{"wird abgefragt …", "being interviewed …"},  // src/ui/ui_settings.cpp:926
-{"noch keine Werte", "no values yet"},  // src/ui/ui_settings.cpp:927
-{"Ausgeschaltet – wirkt nach dem nächsten Neustart des Panels.", "Switched off – takes effect after the next restart of the panel."},  // src/ui/ui_settings.cpp:936
-{"Anlernen beendet.", "Pairing finished."},  // src/ui/ui_settings.cpp:942
-{"Anlernen 3 Minuten offen – jetzt das Gerät in den Kopplungsmodus bringen.", "Pairing open for 3 minutes – now put the device into pairing mode."},  // src/ui/ui_settings.cpp:945
-{"' && json.back() == '", ""},  // src/ui/ui_settings.cpp:967
-{"Änderungen verwerfen?", "Discard changes?"},  // src/ui/ui_settings.cpp:998
-{"Die geänderten Einstellungen wurden noch nicht gespeichert.", "The changed settings have not been saved yet."},  // src/ui/ui_settings.cpp:998
-{"Verwerfen", "Discard"},  // src/ui/ui_settings.cpp:998
-{"Zigbee-Modul nicht verbunden.", "Zigbee module not connected."},  // src/ui/ui_settings.cpp:1014
-{"Gesendet – das Gerät übernimmt die Einstellungen.", "Sent – the device applies the settings."},  // src/ui/ui_settings.cpp:1018
-{"Name des Geräts", "Name of the device"},  // src/ui/ui_settings.cpp:1032
-{"z. B. „Bewegung Flur“ oder „Taster Bett“. Leer lassen = Modellname.", "e.g. “Motion hallway” or “Button bed”. Leave empty = model name."},  // src/ui/ui_settings.cpp:1033
-{"Das Gerät ", "The device "},  // src/ui/ui_settings.cpp:1044
-{" wird abgemeldet und vergessen. Zum erneuten Verwenden neu anlernen.", " is removed and forgotten. Pair it again to use it again."},  // src/ui/ui_settings.cpp:1044
-{"Gerät entfernen?", "Remove device?"},  // src/ui/ui_settings.cpp:1045
-{"Entfernen", "Remove"},  // src/ui/ui_settings.cpp:1045
-{"Gerät entfernt.", "Device removed."},  // src/ui/ui_settings.cpp:1048
-{"Wert von %g bis %g%s%s", "Value from %g to %g%s%s"},  // src/ui/ui_settings.cpp:1066
-{"Wert außerhalb des erlaubten Bereichs.", "Value outside the allowed range."},  // src/ui/ui_settings.cpp:1077
-{"Zurück zur Liste", "Back to the list"},  // src/ui/ui_settings.cpp:1115
-{"Umbenennen", "Rename"},  // src/ui/ui_settings.cpp:1120
-{"Aktuelle Werte", "Current values"},  // src/ui/ui_settings.cpp:1122
-{"Noch keine Werte – das Gerät meldet sich bei der nächsten Änderung.", "No values yet – the device reports on the next change."},  // src/ui/ui_settings.cpp:1125
-{"Einstellungen", "Settings"},  // src/ui/ui_settings.cpp:1131
-{"Werden vom Funkmodul geladen …", "Loading from the radio module …"},  // src/ui/ui_settings.cpp:1134
-{"Dieses Gerät hat keine Einstellungen.", "This device has no settings."},  // src/ui/ui_settings.cpp:1136
-{"Mit * markiert: geändert, noch nicht gespeichert.", "Marked with *: changed, not saved yet."},  // src/ui/ui_settings.cpp:1158
-{"Speichern", "Save"},  // src/ui/ui_settings.cpp:1163
-{"Gerät entfernen", "Remove device"},  // src/ui/ui_settings.cpp:1165
-{"Zigbee-Netz neu bilden?", "Re-form the Zigbee network?"},  // src/ui/ui_settings.cpp:1168
-{"Alle Geräte verlieren die Verbindung und müssen neu angelernt werden. Nur bei Störungen nötig.", "All devices lose the connection and must be paired again. Only needed in case of trouble."},  // src/ui/ui_settings.cpp:1169
-{"Neu bilden", "Re-form"},  // src/ui/ui_settings.cpp:1169
-{"Netz wird neu gebildet …", "Network is being re-formed …"},  // src/ui/ui_settings.cpp:1172
-{"Zigbee-Kanal wechseln?", "Change Zigbee channel?"},  // src/ui/ui_settings.cpp:1190
-{"Das Modul fordert alle Geräte auf, mit umzuziehen. Geräte am Netz folgen meist sofort, Batteriegeräte erst beim nächsten Aufwachen – manche müssen neu angelernt werden.", "The module asks all devices to move along. Mains-powered devices usually follow at once, battery devices only when they next wake up – some have to be paired again."},  // src/ui/ui_settings.cpp:1191
-{"Wechseln", "Change"},  // src/ui/ui_settings.cpp:1193
-{"Kanalwechsel angefordert – dauert etwa 15 Sekunden.", "Channel change requested – takes about 15 seconds."},  // src/ui/ui_settings.cpp:1195
-{"Kanalmessung läuft – Ergebnis gleich unter „Meldungen des Moduls“.", "Measuring channels – result shortly under “Module messages”."},  // src/ui/ui_settings.cpp:1209
-{"Empfang wird abgefragt – Ergebnis unter „Meldungen des Moduls“.", "Checking reception – result under “Module messages”."},  // src/ui/ui_settings.cpp:1213
-{"Geräte werden neu eingerichtet.", "Devices are being set up again."},  // src/ui/ui_settings.cpp:1217
-{"Zigbee-Modul neu starten?", "Restart the Zigbee module?"},  // src/ui/ui_settings.cpp:1220
-{"Netz und Geräte bleiben erhalten. Das Modul ist nach etwa 10 Sekunden wieder da.", "Network and devices are kept. The module is back after about 10 seconds."},  // src/ui/ui_settings.cpp:1220
-{"Neu starten", "Restart"},  // src/ui/ui_settings.cpp:1221
-{"Modul startet neu …", "Module is restarting …"},  // src/ui/ui_settings.cpp:1223
-{"Funk", "Radio"},  // src/ui/ui_settings.cpp:1229
-{"Die Firmware des Zigbee-Moduls ist zu alt für diese Einstellungen – bitte das Modul aktualisieren.", "The firmware of the Zigbee module is too old for these settings – please update the module."},  // src/ui/ui_settings.cpp:1231
-{"Zigbee und WLAN teilen sich das 2,4-GHz-Band. Neben WLAN-Kanal 1, 6 und 11 sind die Zigbee-Kanäle 15, 20 und 25 am ruhigsten. „Kanäle messen“ zeigt, wo es still ist.", "Zigbee and Wi-Fi share the 2.4 GHz band. Next to Wi-Fi channels 1, 6 and 11 the Zigbee channels 15, 20 and 25 are the quietest. “Measure channels” shows where it is quiet."},  // src/ui/ui_settings.cpp:1236
-{"Sendeleistung", "Transmit power"},  // src/ui/ui_settings.cpp:1241
-{"20 dBm (voll)", "20 dBm (full)"},  // src/ui/ui_settings.cpp:1241
-{"15 dBm", ""},  // src/ui/ui_settings.cpp:1241
-{"10 dBm", ""},  // src/ui/ui_settings.cpp:1241
-{"5 dBm", ""},  // src/ui/ui_settings.cpp:1241
-{"0 dBm", ""},  // src/ui/ui_settings.cpp:1241
-{"-10 dBm", ""},  // src/ui/ui_settings.cpp:1241
-{"-24 dBm (kleinste)", "-24 dBm (lowest)"},  // src/ui/ui_settings.cpp:1241
-{"Messwerte abfragen", "Poll measurements"},  // src/ui/ui_settings.cpp:1245
-{"alle 30 s", "every 30 s"},  // src/ui/ui_settings.cpp:1245
-{"jede Minute", "every minute"},  // src/ui/ui_settings.cpp:1245
-{"alle 2 min", "every 2 min"},  // src/ui/ui_settings.cpp:1245
-{"alle 5 min", "every 5 min"},  // src/ui/ui_settings.cpp:1245
-{"alle 10 min", "every 10 min"},  // src/ui/ui_settings.cpp:1245
-{"Fragt Leistung, Spannung und Zähler ab, wenn ein Gerät sie nicht von selbst meldet. Bei schwachem Empfang seltener oder aus – jede Abfrage belegt den Funk.", "Polls power, voltage and energy when a device does not report them by itself. With weak reception use a longer interval or off – every poll occupies the radio."},  // src/ui/ui_settings.cpp:1246
-{"Sendefehler / Netzfehler / nicht erreichbar", "Send errors / network errors / unreachable"},  // src/ui/ui_settings.cpp:1249
-{"Kanäle messen", "Measure channels"},  // src/ui/ui_settings.cpp:1251
-{"Empfang prüfen", "Check reception"},  // src/ui/ui_settings.cpp:1252
-{"Geräte neu einrichten", "Set up devices again"},  // src/ui/ui_settings.cpp:1254
-{"Modul neu starten", "Restart module"},  // src/ui/ui_settings.cpp:1255
-{"Zigbee", ""},  // src/ui/ui_settings.cpp:1269
-{"Zigbee-Geräte (Lampen, Steckdosen, Sensoren) direkt am Display – über das Funkmodul ESP32-H2 im Steckplatz auf der Rückseite. Home Assistant sieht sie über MQTT.", "Zigbee devices (lamps, plugs, sensors) directly on the display – via the ESP32-H2 radio module in the slot on the back. Home Assistant sees them through MQTT."},  // src/ui/ui_settings.cpp:1269
-{"Zigbee-Modul", "Zigbee module"},  // src/ui/ui_settings.cpp:1278
-{"Funkmodul im Steckplatz verwenden", "Use the radio module in the slot"},  // src/ui/ui_settings.cpp:1279
-{"Funkmodul", "Radio module"},  // src/ui/ui_settings.cpp:1289
-{"Modul", "Module"},  // src/ui/ui_settings.cpp:1291
-{"Zigbee-Netz", "Zigbee network"},  // src/ui/ui_settings.cpp:1292
-{"Anlernen", "Pairing"},  // src/ui/ui_settings.cpp:1293
-{"Anlernen beenden", "Stop pairing"},  // src/ui/ui_settings.cpp:1296
-{"Gerät anlernen", "Pair device"},  // src/ui/ui_settings.cpp:1296
-{"„Gerät anlernen“ öffnet das Netz für 3 Minuten. Dann das Gerät in den Kopplungsmodus bringen (meist Taste lange drücken oder Lampe mehrmals aus- und einschalten). Das Modul fragt neue Geräte selbst ab und richtet die Meldungen ein.", "“Pair device” opens the network for 3 minutes. Then put the device into pairing mode (usually hold a button or switch the light off and on several times). The module interviews new devices by itself and sets up the reports."},  // src/ui/ui_settings.cpp:1299
-{"Noch keine Geräte angelernt.", "No devices paired yet."},  // src/ui/ui_settings.cpp:1311
-{"Ohne Funkmodul keine Geräte.", "No devices without the radio module."},  // src/ui/ui_settings.cpp:1311
-{"Gerät antippen: Werte, Einstellungen, Name, Entfernen.", "Tap a device: values, settings, name, remove."},  // src/ui/ui_settings.cpp:1322
-{"Meldungen des Moduls", "Messages of the module"},  // src/ui/ui_settings.cpp:1327
-{"Netz neu bilden", "Re-form network"},  // src/ui/ui_settings.cpp:1333
-{"Firmware", "Firmware"},  // src/ui/ui_settings.cpp:1374
-{"IP-Adresse", "IP address"},  // src/ui/ui_settings.cpp:1374
-{"WLAN-Signal", "Wi-Fi signal"},  // src/ui/ui_settings.cpp:1374
-{"Geräteliste", "Device list"},  // src/ui/ui_settings.cpp:1374
-{"Touch", "Touch"},  // src/ui/ui_settings.cpp:1375
-{"Akku", "Battery"},  // src/ui/ui_settings.cpp:1375
-{"Freier Speicher", "Free memory"},  // src/ui/ui_settings.cpp:1375
-{"Laufzeit", "Uptime"},  // src/ui/ui_settings.cpp:1375
-{"Aus – zum Einschalten antippen. Ab Werk aus.", "Off – tap to switch on. Off by default."},  // src/ui/ui_settings.cpp:1382
-{"Schreibt auf die SD-Karte: ", "Writing to the SD card: "},  // src/ui/ui_settings.cpp:1383
-{"An – SD-Karte wird eingebunden …", "On – mounting the SD card …"},  // src/ui/ui_settings.cpp:1384
-{"An – keine SD-Karte, nur die letzten 64 KB im Arbeitsspeicher (im Editor unter Info ansehen).", "On – no SD card, only the last 64 KB in memory (view in the editor under Info)."},  // src/ui/ui_settings.cpp:1385
-{"Debug-Log läuft – alle Meldungen werden mitgeschrieben.", "Debug log running – all messages are recorded."},  // src/ui/ui_settings.cpp:1391
-{"Debug-Log ist aus.", "Debug log is off."},  // src/ui/ui_settings.cpp:1391
-{"aus (einschalten im Editor unter Netzwerk)", "off (switch on in the editor under Network)"},  // src/ui/ui_settings.cpp:1400
-{"nicht bereit", "not ready"},  // src/ui/ui_settings.cpp:1409
-{" – passend wäre ", " – matching would be "},  // src/ui/ui_settings.cpp:1410
-{" (passend)", " (matching)"},  // src/ui/ui_settings.cpp:1410
-{" – Update läuft …", " – update running …"},  // src/ui/ui_settings.cpp:1411
-{"oder http://%s.local/", "or http://%s.local/"},  // src/ui/ui_settings.cpp:1421
-{"nicht verbunden", "not connected"},  // src/ui/ui_settings.cpp:1425
-{" (Bridge offline)", " (Bridge offline)"},  // src/ui/ui_settings.cpp:1429
-{"Zustände werden neu abgefragt.", "States are being requested again."},  // src/ui/ui_settings.cpp:1450
-{"Panel neu starten?", "Restart panel?"},  // src/ui/ui_settings.cpp:1454
-{"Das dauert etwa zehn Sekunden.", "This takes about ten seconds."},  // src/ui/ui_settings.cpp:1454
-{"Funkmodul-Update läuft – bitte warten, das Panel startet danach neu.", "Radio module update running – please wait, the panel restarts afterwards."},  // src/ui/ui_settings.cpp:1465
-{"Funkmodul aktualisieren?", "Update the radio module?"},  // src/ui/ui_settings.cpp:1468
-{"Lädt die passende Firmware aus dem Internet und schreibt sie in den Funkchip (etwa eine Minute). Danach startet das Panel neu.", "Downloads the matching firmware from the internet and writes it to the radio chip (about one minute). The panel restarts afterwards."},  // src/ui/ui_settings.cpp:1469
-{"Aktualisieren", "Update"},  // src/ui/ui_settings.cpp:1470
-{"Funkmodul aus SD-Datei aktualisieren?", "Update the radio module from the SD file?"},  // src/ui/ui_settings.cpp:1473
-{"Schreibt die Datei c6.bin von der SD-Karte in den Funkchip. Danach startet das Panel neu.", "Writes the file c6.bin from the SD card to the radio chip. The panel restarts afterwards."},  // src/ui/ui_settings.cpp:1473
-{"Info", "Info"},  // src/ui/ui_settings.cpp:1479
-{"Layout-Editor im Browser", "Layout editor in the browser"},  // src/ui/ui_settings.cpp:1486
-{"Zustände neu abfragen", "Request states again"},  // src/ui/ui_settings.cpp:1495
-{"Funkmodul (ESP32-C6)", "Radio module (ESP32-C6)"},  // src/ui/ui_settings.cpp:1498
-{"Firmware im Funkchip", "Firmware in the radio chip"},  // src/ui/ui_settings.cpp:1501
-{"Funkmodul aktualisieren", "Update radio module"},  // src/ui/ui_settings.cpp:1505
-{"Aus SD-Datei c6.bin", "From SD file c6.bin"},  // src/ui/ui_settings.cpp:1506
-{"Der Funkchip für WLAN und Bluetooth hat eine eigene Firmware. Passt sie nicht zur Panel-Firmware, lädt das Panel die richtige aus dem Internet und schreibt sie selbst – nur auf Knopfdruck, danach Neustart.", "The radio chip for Wi-Fi and Bluetooth has its own firmware. If it does not match the panel firmware, the panel downloads the right one from the internet and writes it itself – only at the push of a button, followed by a restart."},  // src/ui/ui_settings.cpp:1508
-{"Fehlersuche (Debug-Log)", "Troubleshooting (debug log)"},  // src/ui/ui_settings.cpp:1516
-{"Debug-Log auf die SD-Karte schreiben", "Write debug log to the SD card"},  // src/ui/ui_settings.cpp:1521
-{"Alle Meldungen mit Uhrzeit, alle 60 s Speicher, WLAN und Verbindungen. Dateien je bis 1 MB, die letzten 10. Ansehen und herunterladen im Editor unter Einstellungen → Info.", "All messages with time, every 60 s memory, Wi-Fi and connections. Files up to 1 MB each, the last 10. View and download in the editor under Settings → Info."},  // src/ui/ui_settings.cpp:1532
-{"Projekt auf GitHub", "Project on GitHub"},  // src/ui/ui_settings.cpp:1541
-{"Unterstütze das Projekt", "Support the project"},  // src/ui/ui_settings.cpp:1542
-{"Gefällt dir das Panel? Über eine kleine Spende freue ich mich:", "Do you like the panel? I’m happy about a small donation:"},  // src/ui/ui_settings.cpp:1549
-{"Sicherung läuft …", "Backup running …"},  // src/ui/ui_settings.cpp:1584
-{"Sicherung liegt auf der SD-Karte.", "Backup is on the SD card."},  // src/ui/ui_settings.cpp:1587
-{"Diese Sicherung ist unvollständig.", "This backup is incomplete."},  // src/ui/ui_settings.cpp:1597
-{"Layout, Einstellungen und Hintergründe werden durch den Stand vom ", "Layout, settings and backgrounds will be replaced by the state of"},  // src/ui/ui_settings.cpp:1601
-{" ersetzt. Danach startet das Panel neu.", ". The panel then restarts."},  // src/ui/ui_settings.cpp:1602
-{"Sicherung einspielen?", "Restore backup?"},  // src/ui/ui_settings.cpp:1603
-{"Einspielen", "Restore"},  // src/ui/ui_settings.cpp:1603
-{"Sicherung wird eingespielt …", "Restoring backup …"},  // src/ui/ui_settings.cpp:1604
-{"Die Sicherung vom ", "The backup of"},  // src/ui/ui_settings.cpp:1621
-{" wird von der SD-Karte entfernt.", " will be removed from the SD card."},  // src/ui/ui_settings.cpp:1621
-{"Sicherung löschen?", "Delete backup?"},  // src/ui/ui_settings.cpp:1622
-{"Löschen", "Delete"},  // src/ui/ui_settings.cpp:1622
-{"Sicherung", "Backup"},  // src/ui/ui_settings.cpp:1630
-{"Sichert Layout, Namen, Einstellungen, Logo und Hintergründe auf die microSD-Karte. Achtung: WLAN- und MQTT-Passwörter stehen dort lesbar.", "Saves layout, names, settings, logo and backgrounds to the microSD card. Note: Wi-Fi and MQTT passwords are stored there in readable form."},  // src/ui/ui_settings.cpp:1631
-{"SD-Karte", "SD card"},  // src/ui/ui_settings.cpp:1635
-{"Karte (FAT32 oder exFAT) einstecken und das Panel neu starten.", "Insert a card (FAT32 or exFAT) and restart the panel."},  // src/ui/ui_settings.cpp:1636
-{" frei von ", " free of"},  // src/ui/ui_settings.cpp:1642
-{"Jetzt sichern", "Back up now"},  // src/ui/ui_settings.cpp:1645
-{"Tippen zum Einspielen", "Tap to restore"},  // src/ui/ui_settings.cpp:1647
-{"Noch keine Sicherung auf der Karte.", "No backup on the card yet."},  // src/ui/ui_settings.cpp:1651
-{"%d Hintergrund", "%d background"},  // src/ui/ui_settings.cpp:1657
-{"%d Hintergründe", "%d backgrounds"},  // src/ui/ui_settings.cpp:1657
-{"unvollständig", "incomplete"},  // src/ui/ui_settings.cpp:1658
-{" · Home Assistant ", ""},  // src/ui/ui_settings.cpp:1701
-{"Adresse von Home Assistant", "Home Assistant address"},  // src/ui/ui_settings.cpp:1714
-{"z. B. http://192.168.1.10:8123 oder homeassistant.local", "e.g. http://192.168.1.10:8123 or homeassistant.local"},  // src/ui/ui_settings.cpp:1715
-{"Zugangs-Token", "Access token"},  // src/ui/ui_settings.cpp:1731
-{"Langlebiges Zugangs-Token aus Home Assistant (dein Name unten links → Sicherheit). Das Token ist sehr lang – bequemer fügst du es im Editor im Browser ein. Leer lassen = unverändert.", "Long-lived access token from Home Assistant (your name at the bottom left → Security). The token is very long – it is easier to paste it in the editor in the browser. Leave empty = unchanged."},  // src/ui/ui_settings.cpp:1732
-{"Token löschen?", "Delete token?"},  // src/ui/ui_settings.cpp:1749
-{"Das Display trennt die Verbindung zu Home Assistant.", "The display disconnects from Home Assistant."},  // src/ui/ui_settings.cpp:1749
-{"hört zu", "listening"},  // src/ui/ui_settings.cpp:1759
-{"denkt nach", "thinking"},  // src/ui/ui_settings.cpp:1759
-{" · %s %d\xE2\x80\xAF%%", ""},  // src/ui/ui_settings.cpp:1766
-{"Pegel", "level"},  // src/ui/ui_settings.cpp:1766
-{"Standard", "default"},  // src/ui/ui_settings.cpp:1811
-{"Sprachassistent (Beta)", "Voice assistant (beta)"},  // src/ui/ui_settings.cpp:1825
-{"Sprachassistent von Home Assistant verwenden", "Use the Home Assistant voice assistant"},  // src/ui/ui_settings.cpp:1826
-{"Das Display hört über sein Mikrofon zu und schickt deine Frage an den Assistenten von Home Assistant. Dort müssen Spracherkennung und – für die gesprochene Antwort – Sprachausgabe eingerichtet sein.", "The display listens through its microphone and sends your question to the Home Assistant assistant. Speech-to-text and – for the spoken reply – text-to-speech must be set up there."},  // src/ui/ui_settings.cpp:1827
-{"Weg zu Home Assistant", "Route to Home Assistant"},  // src/ui/ui_settings.cpp:1830
-{"Über das Zugangs-Token", "Via the access token"},  // src/ui/ui_settings.cpp:1830
-{"Als ESPHome-Sprach-Satellit", "As ESPHome voice satellite"},  // src/ui/ui_settings.cpp:1830
-{"Aufweckwort", "Wake word"},  // src/ui/ui_settings.cpp:1831
-{"Am Display", "On the display"},  // src/ui/ui_settings.cpp:1831
-{"Aus Home Assistant", "From Home Assistant"},  // src/ui/ui_settings.cpp:1831
-{"Wort am Display", "Word on the display"},  // src/ui/ui_settings.cpp:1835
-{"Das Display sendet dafür laufend den Mikrofon-Ton an Home Assistant (braucht dort openWakeWord).", "For this the display continuously sends the microphone audio to Home Assistant (needs openWakeWord there)."},  // src/ui/ui_settings.cpp:1837
-{"Mikrofon-Verstärkung", "Microphone gain"},  // src/ui/ui_settings.cpp:1839
-{"Beim normalen Sprechen sollte der Pegel etwa 30–70 % zeigen. Bleibt er bei 100 %, ist die Verstärkung zu hoch.", "When speaking normally the level should show about 30–70 %. If it stays at 100 %, the gain is too high."},  // src/ui/ui_settings.cpp:1841
-{"Aufweckwort – Strenge", "Wake word – strictness"},  // src/ui/ui_settings.cpp:1843
-{"Springt der Assistent von selbst an (Fernseher, Gespräche), höher stellen. Reagiert er auf das Wort nicht mehr, niedriger.", "If the assistant starts by itself (TV, conversations), set it higher. If it no longer reacts to the word, lower."},  // src/ui/ui_settings.cpp:1845
-{"Antwort vorlesen", "Read the reply aloud"},  // src/ui/ui_settings.cpp:1848
-{"Stand", "Status"},  // src/ui/ui_settings.cpp:1850
-{"Jetzt zuhören", "Listen now"},  // src/ui/ui_settings.cpp:1852
-{"ESPHome-Schnittstelle (Beta)", "ESPHome interface (beta)"},  // src/ui/ui_settings.cpp:1868
-{"Als ESPHome-Gerät in Home Assistant erscheinen", "Appear in Home Assistant as an ESPHome device"},  // src/ui/ui_settings.cpp:1869
-{"Das Display taucht dann in Home Assistant unter Geräte & Dienste als ESPHome-Gerät auf (Port 6053, ohne Schlüssel) und bringt einen Media Player für Musik und Ansagen mit – und den Sprach-Satelliten, wenn der Sprachassistent oben auf „ESPHome“ steht.", "The display then shows up in Home Assistant under Devices & services as an ESPHome device (port 6053, no key) and brings a media player for music and announcements – and the voice satellite if the voice assistant above is set to “ESPHome”."},  // src/ui/ui_settings.cpp:1870
-{"Das Display holt sich die Geräte direkt aus Home Assistant – ohne Integration. Du brauchst die Adresse von Home Assistant und ein langlebiges Zugangs-Token. Die Kacheln legst du im Editor im Browser an.", "The display gets the devices directly from Home Assistant – without an integration. You need the Home Assistant address and a long-lived access token. Tiles are created in the editor in the browser."},  // src/ui/ui_settings.cpp:1880
-{"Mit Home Assistant verbinden", "Connect to Home Assistant"},  // src/ui/ui_settings.cpp:1884
-{"Token löschen", "Delete token"},  // src/ui/ui_settings.cpp:1891
-{"Ton", "Sound"},  // src/ui/ui_settings.cpp:1928
-{"Das Display spielt Töne und Ansagen über den Lautsprecher-Anschluss. Home Assistant spielt sie über die Benachrichtigung „Ton“ dieses Displays ab (dafür muss MQTT eingerichtet sein) oder über den Media Player der ESPHome-Schnittstelle. Beta – noch nicht mit Lautsprecher getestet.", "The display plays tones and announcements through the speaker connector. Home Assistant plays them via the “Ton” notification of this display (MQTT must be set up) or via the media player of the ESPHome interface. Beta – not yet tested with a speaker."},  // src/ui/ui_settings.cpp:1928
-{"Ton einschalten", "Enable sound"},  // src/ui/ui_settings.cpp:1932
-{"Lautstärke Musik", "Music volume"},  // src/ui/ui_settings.cpp:1934
-{"Lautstärke Hinweistöne", "Alert volume"},  // src/ui/ui_settings.cpp:1936
-{"Hinweistöne", "Alert tones"},  // src/ui/ui_settings.cpp:1938
-{"Gong", "Gong"},  // src/ui/ui_settings.cpp:1940
-{"Piepton", "Beep"},  // src/ui/ui_settings.cpp:1941
-{"IP-Adresse ", "IP address"},  // src/ui/ui_settings.cpp:2091
-{"Panel-WLAN 192.168.4.1", "Panel Wi-Fi 192.168.4.1"},  // src/ui/ui_settings.cpp:2092
+{"Verbinde mit ", "Connect to"},  // src/ui/ui_settings.cpp:112
+{"Passwort für ", "Password for"},  // src/ui/ui_settings.cpp:117
+{"WLAN-Passwort eingeben. Mit dem Auge-Symbol wird es sichtbar.", "Enter the Wi-Fi password. The eye icon makes it visible."},  // src/ui/ui_settings.cpp:118
+{"Die Suche hat nicht geklappt. Bitte noch einmal auf „Netzwerke suchen“ tippen.", "The scan did not work. Please tap “Search networks” again."},  // src/ui/ui_settings.cpp:138
+{"Keine Netze gefunden. Das Panel unterstützt nur 2,4 GHz.", "No networks found. The panel only supports 2.4 GHz."},  // src/ui/ui_settings.cpp:139
+{"Suche nach Netzen …", "Searching for networks …"},  // src/ui/ui_settings.cpp:167
+{"Netzname (SSID)", "Network name (SSID)"},  // src/ui/ui_settings.cpp:173
+{"Name des verborgenen Netzes, genau wie im Router eingetragen.", "Name of the hidden network, exactly as set in the router."},  // src/ui/ui_settings.cpp:174
+{"Panel startet neu …", "Panel is restarting …"},  // src/ui/ui_settings.cpp:189
+{"Netzwerk", "Network"},  // src/ui/ui_settings.cpp:193
+{"Router", "Router"},  // src/ui/ui_settings.cpp:193
+{"Kombi", "Combined"},  // src/ui/ui_settings.cpp:193
+{"WLAN aus", "Wi-Fi off"},  // src/ui/ui_settings.cpp:193
+{"Panel und Hub hängen beide im Heimnetz.", "Panel and hub are both on the home network."},  // src/ui/ui_settings.cpp:194
+{"Panel öffnet ein eigenes WLAN für den Hub. Kein Heimnetz nötig.", "The panel opens its own Wi-Fi for the hub. No home network needed."},  // src/ui/ui_settings.cpp:195
+{"Eigenes WLAN für den Hub plus Heimnetz mit Internet-Weiterleitung.", "Own Wi-Fi for the hub plus home network with internet forwarding."},  // src/ui/ui_settings.cpp:196
+{"Kein WLAN: mehr Speicher, Bluetooth läuft ungestört. Kein MQTT, kein Editor.", ""},  // src/ui/ui_settings.cpp:197
+{"Das Panel wechselt in den %s-Modus und startet dafür neu.", "The panel switches to %s mode and restarts."},  // src/ui/ui_settings.cpp:205
+{"Betriebsart wechseln?", "Change operating mode?"},  // src/ui/ui_settings.cpp:206
+{"Wechseln und neu starten", "Change and restart"},  // src/ui/ui_settings.cpp:206
+{"Name des Panel-WLANs", "Panel Wi-Fi name"},  // src/ui/ui_settings.cpp:218
+{"Unter diesem Namen findet der Hub das Panel. Änderung gilt nach einem Neustart.", "The hub finds the panel under this name. Takes effect after a restart."},  // src/ui/ui_settings.cpp:219
+{"Passwort des Panel-WLANs", "Panel Wi-Fi password"},  // src/ui/ui_settings.cpp:223
+{"8 bis 63 Zeichen. Änderung gilt nach einem Neustart – der Hub muss dann neu verbunden werden.", "8 to 63 characters. Takes effect after a restart – the hub then has to reconnect."},  // src/ui/ui_settings.cpp:224
+{"Funkkanal (1–13)", "Radio channel (1–13)"},  // src/ui/ui_settings.cpp:228
+{"Möglichst weit weg vom Zigbee-Kanal: bei Zigbee 11 eignet sich WLAN 13, bei Zigbee 25 WLAN 1.", "As far as possible from the Zigbee channel: with Zigbee 11 use Wi-Fi 13, with Zigbee 25 use Wi-Fi 1."},  // src/ui/ui_settings.cpp:229
+{"Das Passwort braucht mindestens 8 Zeichen.", "The password needs at least 8 characters."},  // src/ui/ui_settings.cpp:243
+{"Bitte einen Kanal zwischen 1 und 13 wählen.", "Please choose a channel between 1 and 13."},  // src/ui/ui_settings.cpp:250
+{"Zugangspasswort zurücksetzen?", "Reset the access password?"},  // src/ui/ui_settings.cpp:271
+{"Das Passwort für Editor und Weboberfläche ist danach wieder „panelsat“. Beim nächsten Öffnen im Browser muss ein neues festgelegt werden. Angemeldete Browser werden abgemeldet.", "The password for editor and web interface is then “panelsat” again. A new one must be set the next time it is opened in the browser. Logged-in browsers are logged out."},  // src/ui/ui_settings.cpp:272
+{"Zurückgesetzt – im Browser ein neues Passwort festlegen.", "Reset – set a new password in the browser."},  // src/ui/ui_settings.cpp:276
+{"Aus (WLAN ausgeschaltet)", "Off (Wi-Fi switched off)"},  // src/ui/ui_settings.cpp:286
+{"Aus – zum Bearbeiten freigeben", "Off – enable to edit"},  // src/ui/ui_settings.cpp:287
+{"Läuft", "Running"},  // src/ui/ui_settings.cpp:289
+{"Läuft, aus in %lu min ohne Zugriff", "Running, off in %lu min without access"},  // src/ui/ui_settings.cpp:291
+{"Webinterface (Editor)", "Web interface (editor)"},  // src/ui/ui_settings.cpp:298
+{"Webinterface", "Web interface"},  // src/ui/ui_settings.cpp:299
+{"Immer an", "Always on"},  // src/ui/ui_settings.cpp:299
+{"Nur bei Bedarf", "On demand only"},  // src/ui/ui_settings.cpp:299
+{"Zugangspasswort", "Access password"},  // src/ui/ui_settings.cpp:303
+{"festgelegt – antippen zum Zurücksetzen", "set – tap to reset"},  // src/ui/ui_settings.cpp:303
+{"noch nicht festgelegt (beim ersten Öffnen im Browser)", "not set yet (when first opened in the browser)"},  // src/ui/ui_settings.cpp:303
+{"Webinterface beenden", "Stop web interface"},  // src/ui/ui_settings.cpp:307
+{"Webinterface freigeben", "Enable web interface"},  // src/ui/ui_settings.cpp:307
+{"„Nur bei Bedarf“ spart internen Speicher: Der Editor ist erst nach „freigeben“ erreichbar und schaltet sich nach 15 Minuten ohne Zugriff wieder ab.", "“On demand only” saves internal memory: the editor is only reachable after “enable” and switches off again after 15 minutes without access."},  // src/ui/ui_settings.cpp:311
+{"Tailscale (Beta)", "Tailscale (beta)"},  // src/ui/ui_settings.cpp:318
+{"Adresse im Tailnet", "Address in the tailnet"},  // src/ui/ui_settings.cpp:320
+{"Neue Betriebsart ist gespeichert und gilt nach dem Neustart.", "New operating mode is saved and takes effect after the restart."},  // src/ui/ui_settings.cpp:357
+{"Panel-WLAN", "Panel Wi-Fi"},  // src/ui/ui_settings.cpp:361
+{" (folgt dem Heimnetz)", " (follows the home network)"},  // src/ui/ui_settings.cpp:365
+{"Name", "Name"},  // src/ui/ui_settings.cpp:366
+{"Passwort", "Password"},  // src/ui/ui_settings.cpp:367
+{"Kanal", "Channel"},  // src/ui/ui_settings.cpp:368
+{"Am SMHUB Nano unter Einstellungen > WLAN dieses Netz wählen (2,4 GHz). Der Editor ist dann unter http://192.168.4.1/ erreichbar, wenn dein Handy ebenfalls verbunden ist.", "On the SMHUB Nano, choose this network under Settings > Wi-Fi (2.4 GHz). The editor is then reachable at http://192.168.4.1/ if your phone is connected too."},  // src/ui/ui_settings.cpp:370
+{"Heimnetz", "Home network"},  // src/ui/ui_settings.cpp:377
+{"Netzwerke suchen", "Search networks"},  // src/ui/ui_settings.cpp:387
+{"Verborgenes Netz", "Hidden network"},  // src/ui/ui_settings.cpp:388
+{"nicht gesetzt", "not set"},  // src/ui/ui_settings.cpp:403
+{"IP-Adresse oder Hostname des Brokers, z. B. 192.168.1.10 oder homeassistant.local", "IP address or host name of the broker, e.g. 192.168.1.10 or homeassistant.local"},  // src/ui/ui_settings.cpp:417
+{"Standard ist 1883.", "Default is 1883."},  // src/ui/ui_settings.cpp:421
+{"Leer lassen, wenn der Broker ohne Anmeldung arbeitet.", "Leave empty if the broker works without login."},  // src/ui/ui_settings.cpp:427
+{"Unter diesem Topic meldet das Display seine Geräte an Home Assistant. Vorgabe: open-simple-ha.", "The display announces its devices to Home Assistant under this topic. Default: open-simple-ha."},  // src/ui/ui_settings.cpp:436
+{"Gespeichert – verbinde mit dem Broker …", "Saved – connecting to the broker …"},  // src/ui/ui_settings.cpp:465
+{"MQTT-Broker", "MQTT broker"},  // src/ui/ui_settings.cpp:486
+{"Der Broker von Home Assistant (Add-on „Mosquitto broker“). Darüber meldet das Display seine Zigbee-Geräte, die Display-Helligkeit und den Ton an Home Assistant. Kacheln aus Home Assistant brauchen kein MQTT.", "The broker of Home Assistant (add-on “Mosquitto broker”). Through it the display reports its Zigbee devices, the display brightness and the sound to Home Assistant. Tiles from Home Assistant do not need MQTT."},  // src/ui/ui_settings.cpp:486
+{"MQTT verwenden", "Use MQTT"},  // src/ui/ui_settings.cpp:494
+{"MQTT ist aus: Home Assistant sieht die Zigbee-Geräte des Displays nicht. Kacheln aus Home Assistant laufen weiter.", "MQTT is off: Home Assistant does not see the Zigbee devices of the display. Tiles from Home Assistant keep working."},  // src/ui/ui_settings.cpp:505
+{"Broker im Panel-WLAN automatisch finden", "Find broker in the panel Wi-Fi automatically"},  // src/ui/ui_settings.cpp:516
+{"Speichern und verbinden", "Save and connect"},  // src/ui/ui_settings.cpp:532
+{"Display aus", "Display off"},  // src/ui/ui_settings.cpp:558
+{"Gerätename im Netzwerk", "Device name on the network"},  // src/ui/ui_settings.cpp:585
+{"Erreichbar als <name>.local. Erlaubt sind a–z, 0–9 und Bindestrich. Gilt nach einem Neustart.", "Reachable as <name>.local. Allowed are a–z, 0–9 and hyphen. Takes effect after a restart."},  // src/ui/ui_settings.cpp:586
+{"Wird nach dem nächsten Neustart übernommen.", "Applied after the next restart."},  // src/ui/ui_settings.cpp:600
+{"Das Dashboard bleibt gedimmt sichtbar. Ein LCD kann bei dauerhaft gleichem Bild einen Abdruck behalten.", "The dashboard stays visible, dimmed. An LCD can keep an imprint if the image never changes."},  // src/ui/ui_settings.cpp:629
+{"Bild schwarz, Beleuchtung aus. Schont das Display am meisten.", "Black picture, backlight off. Easiest on the display."},  // src/ui/ui_settings.cpp:630
+{"Uhrzeit und Datum, gedimmt. Die Uhr springt jede Minute an eine neue Stelle.", "Time and date, dimmed. The clock jumps to a new place every minute."},  // src/ui/ui_settings.cpp:631
+{"Ein Abzeichen mit Uhrzeit hüpft über den Bildschirm und wechselt an jedem Rand die Farbe. Ein eigenes Logo lädst du im Browser-Editor hoch.", "A badge with the time bounces across the screen and changes colour at every edge. Upload your own logo in the browser editor."},  // src/ui/ui_settings.cpp:632
+{"Zwei Schläger spielen von selbst Ball gegeneinander, oben steht der Punktestand.", "Two paddles play ball against each other by themselves, the score is shown at the top."},  // src/ui/ui_settings.cpp:634
+{"nicht gestellt", "not set"},  // src/ui/ui_settings.cpp:675
+{"Diesen Tag gibt es in dem Monat nicht.", "This day does not exist in that month."},  // src/ui/ui_settings.cpp:722
+{"Uhrzeit gestellt.", "Time set."},  // src/ui/ui_settings.cpp:727
+{"Datum und Uhrzeit", "Date and time"},  // src/ui/ui_settings.cpp:755
+{"Jan.", "Jan"},  // src/ui/ui_settings.cpp:773
+{"Feb.", "Feb"},  // src/ui/ui_settings.cpp:773
+{"Aug.", "Aug"},  // src/ui/ui_settings.cpp:773
+{"Sep.", "Sep"},  // src/ui/ui_settings.cpp:773
+{"Okt.", "Oct"},  // src/ui/ui_settings.cpp:773
+{"Nov.", "Nov"},  // src/ui/ui_settings.cpp:773
+{"Dez.", "Dec"},  // src/ui/ui_settings.cpp:773
+{"Anzeige", "Display"},  // src/ui/ui_settings.cpp:801
+{"Ruhezustand", "Screen saver"},  // src/ui/ui_settings.cpp:807
+{"Starten nach", "Start after"},  // src/ui/ui_settings.cpp:811
+{"Nie", "Never"},  // src/ui/ui_settings.cpp:811
+{"30 Sekunden", "30 seconds"},  // src/ui/ui_settings.cpp:811
+{"1 Minute", "1 minute"},  // src/ui/ui_settings.cpp:811
+{"2 Minuten", "2 minutes"},  // src/ui/ui_settings.cpp:811
+{"5 Minuten", "5 minutes"},  // src/ui/ui_settings.cpp:811
+{"10 Minuten", "10 minutes"},  // src/ui/ui_settings.cpp:811
+{"30 Minuten", "30 minutes"},  // src/ui/ui_settings.cpp:811
+{"Abdunkeln", "Dim"},  // src/ui/ui_settings.cpp:815
+{"Schwarz", "Black"},  // src/ui/ui_settings.cpp:815
+{"Dunkle Uhr", "Dark clock"},  // src/ui/ui_settings.cpp:815
+{"Hüpfendes Logo", "Bouncing logo"},  // src/ui/ui_settings.cpp:815
+{"Ball-Duell", "Ball duel"},  // src/ui/ui_settings.cpp:815
+{"Helligkeit im Ruhezustand", "Brightness in screen saver"},  // src/ui/ui_settings.cpp:821
+{"Helligkeit von Uhr und Logo", "Brightness of clock and logo"},  // src/ui/ui_settings.cpp:821
+{"Eigenes Logo beim Abprallen umfärben", "Recolour own logo when bouncing"},  // src/ui/ui_settings.cpp:829
+{"Vorschau", "Preview"},  // src/ui/ui_settings.cpp:839
+{"Uhrzeit", "Time"},  // src/ui/ui_settings.cpp:841
+{"Mit Internet stellt sich die Uhr selbst. Ohne Internet hier von Hand stellen – der Uhrenchip der Platine behält die Zeit auch ohne Strom.", "With internet the clock sets itself. Without internet set it here by hand – the board's RTC chip keeps the time even without power."},  // src/ui/ui_settings.cpp:846
+{"Mit Internet stellt sich die Uhr selbst, ebenso beim Öffnen des Editors im Browser. Ohne beides hier von Hand stellen. Ohne Uhrenchip geht die Zeit nach einem Stromausfall verloren.", "With internet the clock sets itself, also when the editor is opened in the browser. Without either, set it here by hand. Without an RTC chip the time is lost after a power failure."},  // src/ui/ui_settings.cpp:848
+{"Kopfleiste", "Top bar"},  // src/ui/ui_settings.cpp:854
+{"Nur das Einstellungs-Symbol zeigen", "Show only the settings icon"},  // src/ui/ui_settings.cpp:855
+{"Ohne Seitenreiter, Uhr und Statussymbole – Kacheln und Hintergrundbild reichen dann bis ganz nach oben. Zwischen den Seiten wechselst du durch Wischen; unten zeigen Punkte, auf welcher Seite du bist.", "Without page tabs, clock and status icons – tiles and background image then reach the very top. Swipe to change pages; dots at the bottom show which page you are on."},  // src/ui/ui_settings.cpp:856
+{"Netzwerkname", "Network name"},  // src/ui/ui_settings.cpp:859
+{"Gerät umbenennen", "Rename device"},  // src/ui/ui_settings.cpp:870
+{"Name in Home Assistant: ", "Name in Home Assistant: "},  // src/ui/ui_settings.cpp:871
+{". Der Name gilt nur für dieses Panel.", ". The name applies only to this panel."},  // src/ui/ui_settings.cpp:871
+{"Zigbee-Gerät ", "Zigbee device "},  // src/ui/ui_settings.cpp:876
+{"Name gespeichert.", "Name saved."},  // src/ui/ui_settings.cpp:888
+{"nicht gestartet", "not started"},  // src/ui/ui_settings.cpp:902
+{"nicht gefunden – Modul gesteckt und aufgespielt?", "not found – module plugged in and flashed?"},  // src/ui/ui_settings.cpp:903
+{"verbunden", "connected"},  // src/ui/ui_settings.cpp:904
+{" · Firmware ", " · firmware "},  // src/ui/ui_settings.cpp:904
+{"wird gebildet …", "forming …"},  // src/ui/ui_settings.cpp:908
+{"PAN 0x%04X · %s %d", ""},  // src/ui/ui_settings.cpp:910
+{"geschlossen", "closed"},  // src/ui/ui_settings.cpp:914
+{"offen, noch %d s", "open, %d s left"},  // src/ui/ui_settings.cpp:916
+{"Noch keine Meldungen.", "No messages yet."},  // src/ui/ui_settings.cpp:924
+{"wird abgefragt …", "being interviewed …"},  // src/ui/ui_settings.cpp:927
+{"noch keine Werte", "no values yet"},  // src/ui/ui_settings.cpp:928
+{"Ausgeschaltet – wirkt nach dem nächsten Neustart des Panels.", "Switched off – takes effect after the next restart of the panel."},  // src/ui/ui_settings.cpp:937
+{"Anlernen beendet.", "Pairing finished."},  // src/ui/ui_settings.cpp:943
+{"Anlernen 3 Minuten offen – jetzt das Gerät in den Kopplungsmodus bringen.", "Pairing open for 3 minutes – now put the device into pairing mode."},  // src/ui/ui_settings.cpp:946
+{"' && json.back() == '", ""},  // src/ui/ui_settings.cpp:968
+{"Änderungen verwerfen?", "Discard changes?"},  // src/ui/ui_settings.cpp:999
+{"Die geänderten Einstellungen wurden noch nicht gespeichert.", "The changed settings have not been saved yet."},  // src/ui/ui_settings.cpp:999
+{"Verwerfen", "Discard"},  // src/ui/ui_settings.cpp:999
+{"Zigbee-Modul nicht verbunden.", "Zigbee module not connected."},  // src/ui/ui_settings.cpp:1015
+{"Gesendet – das Gerät übernimmt die Einstellungen.", "Sent – the device applies the settings."},  // src/ui/ui_settings.cpp:1019
+{"Name des Geräts", "Name of the device"},  // src/ui/ui_settings.cpp:1033
+{"z. B. „Bewegung Flur“ oder „Taster Bett“. Leer lassen = Modellname.", "e.g. “Motion hallway” or “Button bed”. Leave empty = model name."},  // src/ui/ui_settings.cpp:1034
+{"Das Gerät ", "The device "},  // src/ui/ui_settings.cpp:1045
+{" wird abgemeldet und vergessen. Zum erneuten Verwenden neu anlernen.", " is removed and forgotten. Pair it again to use it again."},  // src/ui/ui_settings.cpp:1045
+{"Gerät entfernen?", "Remove device?"},  // src/ui/ui_settings.cpp:1046
+{"Entfernen", "Remove"},  // src/ui/ui_settings.cpp:1046
+{"Gerät entfernt.", "Device removed."},  // src/ui/ui_settings.cpp:1049
+{"Wert von %g bis %g%s%s", "Value from %g to %g%s%s"},  // src/ui/ui_settings.cpp:1067
+{"Wert außerhalb des erlaubten Bereichs.", "Value outside the allowed range."},  // src/ui/ui_settings.cpp:1078
+{"Zurück zur Liste", "Back to the list"},  // src/ui/ui_settings.cpp:1116
+{"Umbenennen", "Rename"},  // src/ui/ui_settings.cpp:1121
+{"Aktuelle Werte", "Current values"},  // src/ui/ui_settings.cpp:1123
+{"Noch keine Werte – das Gerät meldet sich bei der nächsten Änderung.", "No values yet – the device reports on the next change."},  // src/ui/ui_settings.cpp:1126
+{"Einstellungen", "Settings"},  // src/ui/ui_settings.cpp:1132
+{"Werden vom Funkmodul geladen …", "Loading from the radio module …"},  // src/ui/ui_settings.cpp:1135
+{"Dieses Gerät hat keine Einstellungen.", "This device has no settings."},  // src/ui/ui_settings.cpp:1137
+{"Mit * markiert: geändert, noch nicht gespeichert.", "Marked with *: changed, not saved yet."},  // src/ui/ui_settings.cpp:1159
+{"Speichern", "Save"},  // src/ui/ui_settings.cpp:1164
+{"Gerät entfernen", "Remove device"},  // src/ui/ui_settings.cpp:1166
+{"Zigbee-Netz neu bilden?", "Re-form the Zigbee network?"},  // src/ui/ui_settings.cpp:1169
+{"Alle Geräte verlieren die Verbindung und müssen neu angelernt werden. Nur bei Störungen nötig.", "All devices lose the connection and must be paired again. Only needed in case of trouble."},  // src/ui/ui_settings.cpp:1170
+{"Neu bilden", "Re-form"},  // src/ui/ui_settings.cpp:1170
+{"Netz wird neu gebildet …", "Network is being re-formed …"},  // src/ui/ui_settings.cpp:1173
+{"Zigbee-Kanal wechseln?", "Change Zigbee channel?"},  // src/ui/ui_settings.cpp:1191
+{"Das Modul fordert alle Geräte auf, mit umzuziehen. Geräte am Netz folgen meist sofort, Batteriegeräte erst beim nächsten Aufwachen – manche müssen neu angelernt werden.", "The module asks all devices to move along. Mains-powered devices usually follow at once, battery devices only when they next wake up – some have to be paired again."},  // src/ui/ui_settings.cpp:1192
+{"Wechseln", "Change"},  // src/ui/ui_settings.cpp:1194
+{"Kanalwechsel angefordert – dauert etwa 15 Sekunden.", "Channel change requested – takes about 15 seconds."},  // src/ui/ui_settings.cpp:1196
+{"Kanalmessung läuft – Ergebnis gleich unter „Meldungen des Moduls“.", "Measuring channels – result shortly under “Module messages”."},  // src/ui/ui_settings.cpp:1210
+{"Empfang wird abgefragt – Ergebnis unter „Meldungen des Moduls“.", "Checking reception – result under “Module messages”."},  // src/ui/ui_settings.cpp:1214
+{"Geräte werden neu eingerichtet.", "Devices are being set up again."},  // src/ui/ui_settings.cpp:1218
+{"Zigbee-Modul neu starten?", "Restart the Zigbee module?"},  // src/ui/ui_settings.cpp:1221
+{"Netz und Geräte bleiben erhalten. Das Modul ist nach etwa 10 Sekunden wieder da.", "Network and devices are kept. The module is back after about 10 seconds."},  // src/ui/ui_settings.cpp:1221
+{"Neu starten", "Restart"},  // src/ui/ui_settings.cpp:1222
+{"Modul startet neu …", "Module is restarting …"},  // src/ui/ui_settings.cpp:1224
+{"Funk", "Radio"},  // src/ui/ui_settings.cpp:1230
+{"Die Firmware des Zigbee-Moduls ist zu alt für diese Einstellungen – bitte das Modul aktualisieren.", "The firmware of the Zigbee module is too old for these settings – please update the module."},  // src/ui/ui_settings.cpp:1232
+{"Zigbee und WLAN teilen sich das 2,4-GHz-Band. Neben WLAN-Kanal 1, 6 und 11 sind die Zigbee-Kanäle 15, 20 und 25 am ruhigsten. „Kanäle messen“ zeigt, wo es still ist.", "Zigbee and Wi-Fi share the 2.4 GHz band. Next to Wi-Fi channels 1, 6 and 11 the Zigbee channels 15, 20 and 25 are the quietest. “Measure channels” shows where it is quiet."},  // src/ui/ui_settings.cpp:1237
+{"Sendeleistung", "Transmit power"},  // src/ui/ui_settings.cpp:1242
+{"20 dBm (voll)", "20 dBm (full)"},  // src/ui/ui_settings.cpp:1242
+{"15 dBm", ""},  // src/ui/ui_settings.cpp:1242
+{"10 dBm", ""},  // src/ui/ui_settings.cpp:1242
+{"5 dBm", ""},  // src/ui/ui_settings.cpp:1242
+{"0 dBm", ""},  // src/ui/ui_settings.cpp:1242
+{"-10 dBm", ""},  // src/ui/ui_settings.cpp:1242
+{"-24 dBm (kleinste)", "-24 dBm (lowest)"},  // src/ui/ui_settings.cpp:1242
+{"Messwerte abfragen", "Poll measurements"},  // src/ui/ui_settings.cpp:1246
+{"alle 30 s", "every 30 s"},  // src/ui/ui_settings.cpp:1246
+{"jede Minute", "every minute"},  // src/ui/ui_settings.cpp:1246
+{"alle 2 min", "every 2 min"},  // src/ui/ui_settings.cpp:1246
+{"alle 5 min", "every 5 min"},  // src/ui/ui_settings.cpp:1246
+{"alle 10 min", "every 10 min"},  // src/ui/ui_settings.cpp:1246
+{"Fragt Leistung, Spannung und Zähler ab, wenn ein Gerät sie nicht von selbst meldet. Bei schwachem Empfang seltener oder aus – jede Abfrage belegt den Funk.", "Polls power, voltage and energy when a device does not report them by itself. With weak reception use a longer interval or off – every poll occupies the radio."},  // src/ui/ui_settings.cpp:1247
+{"Sendefehler / Netzfehler / nicht erreichbar", "Send errors / network errors / unreachable"},  // src/ui/ui_settings.cpp:1250
+{"Kanäle messen", "Measure channels"},  // src/ui/ui_settings.cpp:1252
+{"Empfang prüfen", "Check reception"},  // src/ui/ui_settings.cpp:1253
+{"Geräte neu einrichten", "Set up devices again"},  // src/ui/ui_settings.cpp:1255
+{"Modul neu starten", "Restart module"},  // src/ui/ui_settings.cpp:1256
+{"Zigbee", ""},  // src/ui/ui_settings.cpp:1270
+{"Zigbee-Geräte (Lampen, Steckdosen, Sensoren) direkt am Display – über das Funkmodul ESP32-H2 im Steckplatz auf der Rückseite. Home Assistant sieht sie über MQTT.", "Zigbee devices (lamps, plugs, sensors) directly on the display – via the ESP32-H2 radio module in the slot on the back. Home Assistant sees them through MQTT."},  // src/ui/ui_settings.cpp:1270
+{"Zigbee-Modul", "Zigbee module"},  // src/ui/ui_settings.cpp:1279
+{"Funkmodul im Steckplatz verwenden", "Use the radio module in the slot"},  // src/ui/ui_settings.cpp:1280
+{"Funkmodul", "Radio module"},  // src/ui/ui_settings.cpp:1290
+{"Modul", "Module"},  // src/ui/ui_settings.cpp:1292
+{"Zigbee-Netz", "Zigbee network"},  // src/ui/ui_settings.cpp:1293
+{"Anlernen", "Pairing"},  // src/ui/ui_settings.cpp:1294
+{"Anlernen beenden", "Stop pairing"},  // src/ui/ui_settings.cpp:1297
+{"Gerät anlernen", "Pair device"},  // src/ui/ui_settings.cpp:1297
+{"„Gerät anlernen“ öffnet das Netz für 3 Minuten. Dann das Gerät in den Kopplungsmodus bringen (meist Taste lange drücken oder Lampe mehrmals aus- und einschalten). Das Modul fragt neue Geräte selbst ab und richtet die Meldungen ein.", "“Pair device” opens the network for 3 minutes. Then put the device into pairing mode (usually hold a button or switch the light off and on several times). The module interviews new devices by itself and sets up the reports."},  // src/ui/ui_settings.cpp:1300
+{"Noch keine Geräte angelernt.", "No devices paired yet."},  // src/ui/ui_settings.cpp:1312
+{"Ohne Funkmodul keine Geräte.", "No devices without the radio module."},  // src/ui/ui_settings.cpp:1312
+{"Gerät antippen: Werte, Einstellungen, Name, Entfernen.", "Tap a device: values, settings, name, remove."},  // src/ui/ui_settings.cpp:1323
+{"Meldungen des Moduls", "Messages of the module"},  // src/ui/ui_settings.cpp:1328
+{"Netz neu bilden", "Re-form network"},  // src/ui/ui_settings.cpp:1334
+{"Firmware", "Firmware"},  // src/ui/ui_settings.cpp:1375
+{"IP-Adresse", "IP address"},  // src/ui/ui_settings.cpp:1375
+{"WLAN-Signal", "Wi-Fi signal"},  // src/ui/ui_settings.cpp:1375
+{"Geräteliste", "Device list"},  // src/ui/ui_settings.cpp:1375
+{"Touch", "Touch"},  // src/ui/ui_settings.cpp:1376
+{"Akku", "Battery"},  // src/ui/ui_settings.cpp:1376
+{"Freier Speicher", "Free memory"},  // src/ui/ui_settings.cpp:1376
+{"Laufzeit", "Uptime"},  // src/ui/ui_settings.cpp:1376
+{"Aus – zum Einschalten antippen. Ab Werk aus.", "Off – tap to switch on. Off by default."},  // src/ui/ui_settings.cpp:1383
+{"Schreibt auf die SD-Karte: ", "Writing to the SD card: "},  // src/ui/ui_settings.cpp:1384
+{"An – SD-Karte wird eingebunden …", "On – mounting the SD card …"},  // src/ui/ui_settings.cpp:1385
+{"An – keine SD-Karte, nur die letzten 64 KB im Arbeitsspeicher (im Editor unter Info ansehen).", "On – no SD card, only the last 64 KB in memory (view in the editor under Info)."},  // src/ui/ui_settings.cpp:1386
+{"Debug-Log läuft – alle Meldungen werden mitgeschrieben.", "Debug log running – all messages are recorded."},  // src/ui/ui_settings.cpp:1392
+{"Debug-Log ist aus.", "Debug log is off."},  // src/ui/ui_settings.cpp:1392
+{"aus (einschalten im Editor unter Netzwerk)", "off (switch on in the editor under Network)"},  // src/ui/ui_settings.cpp:1401
+{"nicht bereit", "not ready"},  // src/ui/ui_settings.cpp:1410
+{" – passend wäre ", " – matching would be "},  // src/ui/ui_settings.cpp:1411
+{" (passend)", " (matching)"},  // src/ui/ui_settings.cpp:1411
+{" – Update läuft …", " – update running …"},  // src/ui/ui_settings.cpp:1412
+{"oder http://%s.local/", "or http://%s.local/"},  // src/ui/ui_settings.cpp:1422
+{"nicht verbunden", "not connected"},  // src/ui/ui_settings.cpp:1426
+{" (Bridge offline)", " (Bridge offline)"},  // src/ui/ui_settings.cpp:1430
+{"Zustände werden neu abgefragt.", "States are being requested again."},  // src/ui/ui_settings.cpp:1451
+{"Panel neu starten?", "Restart panel?"},  // src/ui/ui_settings.cpp:1455
+{"Das dauert etwa zehn Sekunden.", "This takes about ten seconds."},  // src/ui/ui_settings.cpp:1455
+{"Funkmodul-Update läuft – bitte warten, das Panel startet danach neu.", "Radio module update running – please wait, the panel restarts afterwards."},  // src/ui/ui_settings.cpp:1466
+{"Funkmodul aktualisieren?", "Update the radio module?"},  // src/ui/ui_settings.cpp:1469
+{"Lädt die passende Firmware aus dem Internet und schreibt sie in den Funkchip (etwa eine Minute). Danach startet das Panel neu.", "Downloads the matching firmware from the internet and writes it to the radio chip (about one minute). The panel restarts afterwards."},  // src/ui/ui_settings.cpp:1470
+{"Aktualisieren", "Update"},  // src/ui/ui_settings.cpp:1471
+{"Funkmodul aus SD-Datei aktualisieren?", "Update the radio module from the SD file?"},  // src/ui/ui_settings.cpp:1474
+{"Schreibt die Datei c6.bin von der SD-Karte in den Funkchip. Danach startet das Panel neu.", "Writes the file c6.bin from the SD card to the radio chip. The panel restarts afterwards."},  // src/ui/ui_settings.cpp:1474
+{"Info", "Info"},  // src/ui/ui_settings.cpp:1480
+{"Layout-Editor im Browser", "Layout editor in the browser"},  // src/ui/ui_settings.cpp:1487
+{"Zustände neu abfragen", "Request states again"},  // src/ui/ui_settings.cpp:1496
+{"Funkmodul (ESP32-C6)", "Radio module (ESP32-C6)"},  // src/ui/ui_settings.cpp:1499
+{"Firmware im Funkchip", "Firmware in the radio chip"},  // src/ui/ui_settings.cpp:1502
+{"Funkmodul aktualisieren", "Update radio module"},  // src/ui/ui_settings.cpp:1506
+{"Aus SD-Datei c6.bin", "From SD file c6.bin"},  // src/ui/ui_settings.cpp:1507
+{"Der Funkchip für WLAN und Bluetooth hat eine eigene Firmware. Passt sie nicht zur Panel-Firmware, lädt das Panel die richtige aus dem Internet und schreibt sie selbst – nur auf Knopfdruck, danach Neustart.", "The radio chip for Wi-Fi and Bluetooth has its own firmware. If it does not match the panel firmware, the panel downloads the right one from the internet and writes it itself – only at the push of a button, followed by a restart."},  // src/ui/ui_settings.cpp:1509
+{"Fehlersuche (Debug-Log)", "Troubleshooting (debug log)"},  // src/ui/ui_settings.cpp:1517
+{"Debug-Log auf die SD-Karte schreiben", "Write debug log to the SD card"},  // src/ui/ui_settings.cpp:1522
+{"Alle Meldungen mit Uhrzeit, alle 60 s Speicher, WLAN und Verbindungen. Dateien je bis 1 MB, die letzten 10. Ansehen und herunterladen im Editor unter Einstellungen → Info.", "All messages with time, every 60 s memory, Wi-Fi and connections. Files up to 1 MB each, the last 10. View and download in the editor under Settings → Info."},  // src/ui/ui_settings.cpp:1533
+{"Projekt auf GitHub", "Project on GitHub"},  // src/ui/ui_settings.cpp:1542
+{"Unterstütze das Projekt", "Support the project"},  // src/ui/ui_settings.cpp:1543
+{"Gefällt dir das Panel? Über eine kleine Spende freue ich mich:", "Do you like the panel? I’m happy about a small donation:"},  // src/ui/ui_settings.cpp:1550
+{"Sicherung läuft …", "Backup running …"},  // src/ui/ui_settings.cpp:1585
+{"Sicherung liegt auf der SD-Karte.", "Backup is on the SD card."},  // src/ui/ui_settings.cpp:1588
+{"Diese Sicherung ist unvollständig.", "This backup is incomplete."},  // src/ui/ui_settings.cpp:1598
+{"Layout, Einstellungen und Hintergründe werden durch den Stand vom ", "Layout, settings and backgrounds will be replaced by the state of"},  // src/ui/ui_settings.cpp:1602
+{" ersetzt. Danach startet das Panel neu.", ". The panel then restarts."},  // src/ui/ui_settings.cpp:1603
+{"Sicherung einspielen?", "Restore backup?"},  // src/ui/ui_settings.cpp:1604
+{"Einspielen", "Restore"},  // src/ui/ui_settings.cpp:1604
+{"Sicherung wird eingespielt …", "Restoring backup …"},  // src/ui/ui_settings.cpp:1605
+{"Die Sicherung vom ", "The backup of"},  // src/ui/ui_settings.cpp:1622
+{" wird von der SD-Karte entfernt.", " will be removed from the SD card."},  // src/ui/ui_settings.cpp:1622
+{"Sicherung löschen?", "Delete backup?"},  // src/ui/ui_settings.cpp:1623
+{"Löschen", "Delete"},  // src/ui/ui_settings.cpp:1623
+{"Sicherung", "Backup"},  // src/ui/ui_settings.cpp:1631
+{"Sichert Layout, Namen, Einstellungen, Logo und Hintergründe auf die microSD-Karte. Achtung: WLAN- und MQTT-Passwörter stehen dort lesbar.", "Saves layout, names, settings, logo and backgrounds to the microSD card. Note: Wi-Fi and MQTT passwords are stored there in readable form."},  // src/ui/ui_settings.cpp:1632
+{"SD-Karte", "SD card"},  // src/ui/ui_settings.cpp:1636
+{"Karte (FAT32 oder exFAT) einstecken und das Panel neu starten.", "Insert a card (FAT32 or exFAT) and restart the panel."},  // src/ui/ui_settings.cpp:1637
+{" frei von ", " free of"},  // src/ui/ui_settings.cpp:1643
+{"Jetzt sichern", "Back up now"},  // src/ui/ui_settings.cpp:1646
+{"Tippen zum Einspielen", "Tap to restore"},  // src/ui/ui_settings.cpp:1648
+{"Noch keine Sicherung auf der Karte.", "No backup on the card yet."},  // src/ui/ui_settings.cpp:1652
+{"%d Hintergrund", "%d background"},  // src/ui/ui_settings.cpp:1658
+{"%d Hintergründe", "%d backgrounds"},  // src/ui/ui_settings.cpp:1658
+{"unvollständig", "incomplete"},  // src/ui/ui_settings.cpp:1659
+{" · Home Assistant ", ""},  // src/ui/ui_settings.cpp:1702
+{"Adresse von Home Assistant", "Home Assistant address"},  // src/ui/ui_settings.cpp:1715
+{"z. B. http://192.168.1.10:8123 oder homeassistant.local", "e.g. http://192.168.1.10:8123 or homeassistant.local"},  // src/ui/ui_settings.cpp:1716
+{"Zugangs-Token", "Access token"},  // src/ui/ui_settings.cpp:1732
+{"Langlebiges Zugangs-Token aus Home Assistant (dein Name unten links → Sicherheit). Das Token ist sehr lang – bequemer fügst du es im Editor im Browser ein. Leer lassen = unverändert.", "Long-lived access token from Home Assistant (your name at the bottom left → Security). The token is very long – it is easier to paste it in the editor in the browser. Leave empty = unchanged."},  // src/ui/ui_settings.cpp:1733
+{"Token löschen?", "Delete token?"},  // src/ui/ui_settings.cpp:1750
+{"Das Display trennt die Verbindung zu Home Assistant.", "The display disconnects from Home Assistant."},  // src/ui/ui_settings.cpp:1750
+{"hört zu", "listening"},  // src/ui/ui_settings.cpp:1760
+{"denkt nach", "thinking"},  // src/ui/ui_settings.cpp:1760
+{" · %s %d\xE2\x80\xAF%%", ""},  // src/ui/ui_settings.cpp:1767
+{"Pegel", "level"},  // src/ui/ui_settings.cpp:1767
+{"Standard", "default"},  // src/ui/ui_settings.cpp:1812
+{"Sprachassistent (Beta)", "Voice assistant (beta)"},  // src/ui/ui_settings.cpp:1826
+{"Sprachassistent von Home Assistant verwenden", "Use the Home Assistant voice assistant"},  // src/ui/ui_settings.cpp:1827
+{"Das Display hört über sein Mikrofon zu und schickt deine Frage an den Assistenten von Home Assistant. Dort müssen Spracherkennung und – für die gesprochene Antwort – Sprachausgabe eingerichtet sein.", "The display listens through its microphone and sends your question to the Home Assistant assistant. Speech-to-text and – for the spoken reply – text-to-speech must be set up there."},  // src/ui/ui_settings.cpp:1828
+{"Weg zu Home Assistant", "Route to Home Assistant"},  // src/ui/ui_settings.cpp:1831
+{"Über das Zugangs-Token", "Via the access token"},  // src/ui/ui_settings.cpp:1831
+{"Als ESPHome-Sprach-Satellit", "As ESPHome voice satellite"},  // src/ui/ui_settings.cpp:1831
+{"Aufweckwort", "Wake word"},  // src/ui/ui_settings.cpp:1832
+{"Am Display", "On the display"},  // src/ui/ui_settings.cpp:1832
+{"Aus Home Assistant", "From Home Assistant"},  // src/ui/ui_settings.cpp:1832
+{"Wort am Display", "Word on the display"},  // src/ui/ui_settings.cpp:1836
+{"Das Display sendet dafür laufend den Mikrofon-Ton an Home Assistant (braucht dort openWakeWord).", "For this the display continuously sends the microphone audio to Home Assistant (needs openWakeWord there)."},  // src/ui/ui_settings.cpp:1838
+{"Mikrofon-Verstärkung", "Microphone gain"},  // src/ui/ui_settings.cpp:1840
+{"Beim normalen Sprechen sollte der Pegel etwa 30–70 % zeigen. Bleibt er bei 100 %, ist die Verstärkung zu hoch.", "When speaking normally the level should show about 30–70 %. If it stays at 100 %, the gain is too high."},  // src/ui/ui_settings.cpp:1842
+{"Aufweckwort – Strenge", "Wake word – strictness"},  // src/ui/ui_settings.cpp:1844
+{"Springt der Assistent von selbst an (Fernseher, Gespräche), höher stellen. Reagiert er auf das Wort nicht mehr, niedriger.", "If the assistant starts by itself (TV, conversations), set it higher. If it no longer reacts to the word, lower."},  // src/ui/ui_settings.cpp:1846
+{"Antwort vorlesen", "Read the reply aloud"},  // src/ui/ui_settings.cpp:1849
+{"Stand", "Status"},  // src/ui/ui_settings.cpp:1851
+{"Jetzt zuhören", "Listen now"},  // src/ui/ui_settings.cpp:1853
+{"ESPHome-Schnittstelle (Beta)", "ESPHome interface (beta)"},  // src/ui/ui_settings.cpp:1869
+{"Als ESPHome-Gerät in Home Assistant erscheinen", "Appear in Home Assistant as an ESPHome device"},  // src/ui/ui_settings.cpp:1870
+{"Das Display taucht dann in Home Assistant unter Geräte & Dienste als ESPHome-Gerät auf (Port 6053, ohne Schlüssel) und bringt einen Media Player für Musik und Ansagen mit – und den Sprach-Satelliten, wenn der Sprachassistent oben auf „ESPHome“ steht.", "The display then shows up in Home Assistant under Devices & services as an ESPHome device (port 6053, no key) and brings a media player for music and announcements – and the voice satellite if the voice assistant above is set to “ESPHome”."},  // src/ui/ui_settings.cpp:1871
+{"Das Display holt sich die Geräte direkt aus Home Assistant – ohne Integration. Du brauchst die Adresse von Home Assistant und ein langlebiges Zugangs-Token. Die Kacheln legst du im Editor im Browser an.", "The display gets the devices directly from Home Assistant – without an integration. You need the Home Assistant address and a long-lived access token. Tiles are created in the editor in the browser."},  // src/ui/ui_settings.cpp:1881
+{"Mit Home Assistant verbinden", "Connect to Home Assistant"},  // src/ui/ui_settings.cpp:1885
+{"Token löschen", "Delete token"},  // src/ui/ui_settings.cpp:1892
+{"Ton", "Sound"},  // src/ui/ui_settings.cpp:1929
+{"Das Display spielt Töne und Ansagen über den Lautsprecher-Anschluss. Home Assistant spielt sie über die Benachrichtigung „Ton“ dieses Displays ab (dafür muss MQTT eingerichtet sein) oder über den Media Player der ESPHome-Schnittstelle. Beta – noch nicht mit Lautsprecher getestet.", "The display plays tones and announcements through the speaker connector. Home Assistant plays them via the “Ton” notification of this display (MQTT must be set up) or via the media player of the ESPHome interface. Beta – not yet tested with a speaker."},  // src/ui/ui_settings.cpp:1929
+{"Ton einschalten", "Enable sound"},  // src/ui/ui_settings.cpp:1933
+{"Lautstärke Musik", "Music volume"},  // src/ui/ui_settings.cpp:1935
+{"Lautstärke Hinweistöne", "Alert volume"},  // src/ui/ui_settings.cpp:1937
+{"Hinweistöne", "Alert tones"},  // src/ui/ui_settings.cpp:1939
+{"Gong", "Gong"},  // src/ui/ui_settings.cpp:1941
+{"Piepton", "Beep"},  // src/ui/ui_settings.cpp:1942
+{"Regel „%s“ ausgeführt", "Rule “%s” executed"},  // src/ui/ui_settings.cpp:1961
+{"Regeln", "Rules"},  // src/ui/ui_settings.cpp:1967
+{"Automatisch schalten, direkt am Display: wenn etwas passiert (Taster, Bewegungsmelder, Kachel, Uhrzeit), und falls eine Bedingung stimmt, dann Aktionen ausführen. Läuft auch, wenn Home Assistant nicht erreichbar ist. Angelegt und bearbeitet werden Regeln im Editor im Browser (Knopf „Regeln“).", "Switch automatically, right on the display: when something happens (button, motion sensor, tile, time of day), and if a condition holds, carry out actions. Also works when Home Assistant is unreachable. Rules are created and edited in the editor in the browser (“Rules” button)."},  // src/ui/ui_settings.cpp:1967
+{"Noch keine Regel angelegt.", "No rule created yet."},  // src/ui/ui_settings.cpp:1971
+{"Pfeil: Regel sofort ausführen (ohne Auslöser und Bedingung). Schalter: Regel an/aus.", "Arrow: run the rule now (without trigger and condition). Switch: rule on/off."},  // src/ui/ui_settings.cpp:1998
+{"IP-Adresse ", "IP address"},  // src/ui/ui_settings.cpp:2167
+{"Panel-WLAN 192.168.4.1", "Panel Wi-Fi 192.168.4.1"},  // src/ui/ui_settings.cpp:2168
 {"Antippen zum Abbrechen", "Tap to cancel"},  // src/ui/ui_voice.cpp:61
 {"Ich höre …", "Listening …"},  // src/ui/ui_voice.cpp:86
 {"Einen Moment …", "One moment …"},  // src/ui/ui_voice.cpp:86
@@ -704,7 +749,6 @@
 {"Tank 4", "Tank 4"},
 {"Inhalt", "Content"},
 {"Tanks", "Tanks"},
-{"Solar", "Solar"},
 {"Ladephase", "Charge state"},
 {"Heute", "Today"},
 {"Last", "Load"},
@@ -712,7 +756,6 @@
 {"Eingang", "Input"},
 {"Leistung", "Power"},
 {"Ausgang", "Output"},
-{"Netz", "Grid"},
 {"Ladezustand", "State of charge"},
 {"AC-Ausgang", "AC output"},
 {"DC-Ausgang", "DC output"},

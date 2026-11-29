@@ -67,6 +67,31 @@
   die Dateien in `release/` ab und aktualisiert den Online-Flasher. *(Beta – eingerichtet, noch nie gelaufen)*
 - ESPHome-Media-Player: Wiedergabe aus Music Assistant bestätigt.
 
+- **Regeln** (aus Simple Open Camper zurückgeholt): „Wenn … und falls … dann …“ direkt am Display, auch ohne
+  Verbindung zu Home Assistant. Auslöser: Zigbee-Meldung (Taster, Bewegungsmelder), Kachel ändert sich, Uhrzeit,
+  Zeitabstand, Start. Aktionen: Kachel schalten (auch Geräte aus Home Assistant), Helligkeit, Zigbee-Wert setzen,
+  warten, Hinweis, Ton abspielen (Gong, Piepton, Alarm oder MP3 aus `/sounds`). Bearbeitet werden sie im Editor mit
+  Bausteinen (Blockly, Knopf „Regeln“); am Display unter Einstellungen → Regeln ein-/ausschalten und testen.
+  Ohne Musik-Baustein. *(Beta – gebaut, am Gerät noch nicht getestet)*
+- **Energiefluss-Kachel**: zeigt wie „Energie → Jetzt“ in Home Assistant, woher der Strom kommt und wohin er geht
+  (Solar, Netz, Haus, Batterie mit Ladestand, laufende Punkte). Die Leistungssensoren nimmt das Display aus den
+  Energie-Einstellungen von Home Assistant; im Editor „Energiefluss“ aus der Geräteliste aufs Panel ziehen.
+  Gerechnet wird Schritt für Schritt wie in der Live-Ansicht von Home Assistant; geänderte Energie-Einstellungen
+  übernimmt das Display nach spätestens 5 Minuten. *(Beta – am Gerät gesehen, Werte noch nicht bestätigt)*
+- **Kamera als ganze Seite**: Schalter „Live-Bild (ganze Seite)“ bei einer Kamera-Kachel – die Kamera füllt die Seite
+  und zeigt laufend neue Bilder (je nach Kamera etwa alle 2 Sekunden); erreichbar durch Wischen oder über die
+  Seitenreiter. Kleine Kamerabilder werden auf die Fläche vergrößert. *(Beta)*
+- **Hinweis am Display aus Home Assistant** (z. B. Türklingel): neue Entität `notify.<name>_hinweis`. Die Nachricht
+  erscheint über den ganzen Bildschirm und weckt das Display; ein Wort `camera.xyz` in der Nachricht zeigt dazu das
+  Bild dieser Kamera. Mit Titel, Ton und Dauer als JSON:
+  `{"title":"Haustür","message":"Es klingelt","camera":"camera.hof","sound":"gong","seconds":30}`.
+  *(Beta – gebaut, noch nicht getestet)*
+- Zigbee-Modul: Taub-Wächter. Hört das Modul 5 min gar nichts, obwohl Geräte mit Netzstecker (Dosen,
+  Unterputz-Schalter) angelernt sind, startet es sich selbst neu (beobachtet nach Unterspannung: Empfänger „taub“,
+  erst ein Neustart half). Batteriegeräte zählen nie, ohne Netzgerät ist der Wächter aus. Danach höchstens ein
+  Neustart je 30 min, nach 3 erfolglosen Neustarts gibt er auf und meldet „Stromversorgung und Antenne prüfen“.
+  Stand in `zb nb`. *(Beta – gebaut, Auslösen nicht getestet)*
+
 ### Behoben
 - Zigbee-Kanalwechsel: Das Modul forderte die Geräte zum Wechsel auf, blieb aber selbst auf dem alten Kanal. Jetzt
   wechselt es mit und behält den Kanal auch nach einem Neustart. (Am Modul getestet: 17 → 22, Neustart, weiter 22.)
