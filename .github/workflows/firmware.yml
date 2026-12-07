@@ -18,6 +18,10 @@ on:
         description: "Zigbee-Modul bauen"
         type: boolean
         default: true
+      veroeffentlichen:
+        description: "Ins Repo und in den Online-Flasher legen (aus = nur bauen, Dateien als Artifact)"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -42,6 +46,8 @@ jobs:
           df -h /
 
       - uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - uses: actions/setup-python@v5
         with:
@@ -109,7 +115,17 @@ jobs:
             for f in release/*.bin release/ota/*.bin; do echo "| \`$f\` | $(( $(stat -c %s "$f") / 1024 )) KB |"; done
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Als Artifact ablegen
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: |
+            release/
+            flasher/m/
+          retention-days: 14
+
       - name: Hochladen
+        if: ${{ inputs.veroeffentlichen }}
         run: |
           git config user.name "cyclemat"
           git config user.email "6072436+cyclemat@users.noreply.github.com"
@@ -125,6 +141,7 @@ jobs:
 
       # Ein Push aus einem Lauf loest die Seite nicht immer von selbst aus – deshalb ausdruecklich anstossen.
       - name: Online-Flasher aktualisieren
+        if: ${{ inputs.veroeffentlichen }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X POST "repos/${{ github.repository }}/pages/builds" --jq .status || echo "Seite wurde nicht angestossen – sie aktualisiert sich beim naechsten Push"

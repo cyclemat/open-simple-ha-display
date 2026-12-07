@@ -28,6 +28,8 @@ jobs:
     steps:
       - name: Projekt holen
         uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - name: Wiki holen
         uses: actions/checkout@v4
@@ -57,7 +59,7 @@ jobs:
 
       - name: Treiberdatei erzeugen
         run: |
-          node tools/z2m_drivers.js "$RUNNER_TEMP/zhc/node_modules" release/zb_drivers.bin "$RUNNER_TEMP/bericht.md"
+          node zigbee-h2/tools/z2m_drivers.js "$RUNNER_TEMP/zhc/node_modules" release/zb_drivers.bin "$RUNNER_TEMP/bericht.md"
           cat "$RUNNER_TEMP/bericht.md" >> "$GITHUB_STEP_SUMMARY"
           echo "$ZHC_VER" > tools/z2m_version.txt
 

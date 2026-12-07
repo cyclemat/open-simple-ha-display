@@ -100,6 +100,16 @@
   Kachelbereich an). *(Beta – Korrektur aufgespielt, am Gerät noch zu bestätigen)*
 
 ### Verbessert
+- Zigbee-Modul: eigene Firmware 1.0.0 im eigenen Repo
+  [zigbee-h2-coordinator](https://github.com/cyclemat/zigbee-h2-coordinator), dieselbe wie in Simple Open Camper.
+  Hier als Untermodul `zigbee-h2/` (nach dem Klonen `git submodule update --init`); das Protokoll zum Display steht
+  dort in der README. Das Modul meldet seine eigene Version (`fw 1.0.0`), der Web-Flasher zeigt sie an.
+- Zigbee-Modul: nicht bestätigte Ein/Aus-Befehle werden wie bei Zigbee2MQTT wiederholt, dabei wird die Netzadresse
+  des Geräts neu erfragt. *(Beta)*
+- Zigbee-Modul: Abfragezeitraum der Messwerte je Steckdose in den Einstellungen des Geräts
+  („measurement poll interval“, 0–3600 s, 0 = nie).
+- Zigbee-Modul: Warnung „Antenne am Funkmodul prüfen“, wenn das stärkste Netzgerät 10 min lang schwächer als
+  −88 dBm ankommt (im Zigbee-Protokoll). *(Beta)*
 - Zustandsmeldungen an Home Assistant gehen über den schnellen Sendeweg.
 - Nach einem Schaltbefehl gilt 10 s lang der gesendete Zustand; verspätete, widersprechende Rückmeldungen eines
   Zigbee-Geräts werden verworfen und der echte Zustand nachgefragt.

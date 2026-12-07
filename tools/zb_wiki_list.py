@@ -14,7 +14,7 @@ import sys
 
 NONE = 0xFFFFFFFF
 F_TUYA, F_LUMI, F_DYN, F_MULTI = 1, 2, 4, 8
-# Werte, die die Modul-Firmware aus Standard-Clustern, IAS-Meldungen und Tasterbefehlen umsetzt (src/zb_h2/zb_conv.inc)
+# Werte, die die Modul-Firmware aus Standard-Clustern, IAS-Meldungen und Tasterbefehlen umsetzt (zigbee-h2/src/zb_conv.inc)
 STD = {'state', 'brightness', 'color_temp', 'color', 'color_xy', 'color_hs', 'temperature', 'humidity', 'pressure',
        'illuminance', 'occupancy', 'presence', 'contact', 'water_leak', 'smoke', 'gas', 'carbon_monoxide', 'vibration',
        'tamper', 'battery_low', 'alarm', 'battery', 'power', 'voltage', 'current', 'energy', 'position',

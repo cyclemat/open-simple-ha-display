@@ -16,7 +16,7 @@ release/open-simple-ha-display-en.bin, release/ota/open-simple-ha-display-en.bin
 release/zigbee-modul-h2.bin               Zigbee-Modul ESP32-H2 komplett (Programm + Geraetetreiber), ab 0x0
 release/ota/zigbee-modul-h2.bin           nur das Programm des Moduls (0x10000)
 release/ota/h2-bootloader.bin, h2-partitions.bin   fuer "Nur Firmware" (0x0 / 0x8000)
-release/zb_drivers.bin                    Geraetetreiber des Moduls (0x1F0000) – erzeugt tools/z2m_drivers.js, liegt fertig im Repo
+release/zb_drivers.bin                    Geraetetreiber des Moduls (0x1F0000) – erzeugt zigbee-h2/tools/z2m_drivers.js, liegt fertig im Repo
 """
 import json
 import os
@@ -32,12 +32,19 @@ REL = os.path.join(ROOT, "release")
 NAME = "open-simple-ha-display"
 H2_BUILD = os.path.join(ROOT, "h2", ".pio", "build", "zigbee-h2")
 H2_NAME = "zigbee-modul-h2"
-H2_DRV_OFF = 0x1F0000   # Bereich zbdrv (h2/partitions_h2.csv)
+H2_DRV_OFF = 0x1F0000   # Bereich zbdrv (zigbee-h2/partitions_h2.csv)
 
 
 def version():
     t = open(os.path.join(ROOT, "src", "soc_version.h"), encoding="utf-8").read()
     m = re.search(r'SOC_VERSION\s+"([^"]+)"', t)
+    return m.group(1) if m else "0.0.0"
+
+
+def h2_version():
+    # eigene Versionsnummer der Modul-Firmware (Untermodul zigbee-h2, Repo zigbee-h2-coordinator)
+    t = open(os.path.join(ROOT, "zigbee-h2", "include", "zb_link.h"), encoding="utf-8").read()
+    m = re.search(r'ZB_H2_FW\s+"([^"]+)"', t)
     return m.group(1) if m else "0.0.0"
 
 
@@ -49,7 +56,7 @@ def h2():
             return
     drv = os.path.join(REL, "zb_drivers.bin")
     if not os.path.isfile(drv):
-        sys.exit("Fehlt: release/zb_drivers.bin (Geraetetreiber, tools/z2m_drivers.js)")
+        sys.exit("Fehlt: release/zb_drivers.bin (Geraetetreiber, zigbee-h2/tools/z2m_drivers.js)")
     os.makedirs(os.path.join(REL, "ota"), exist_ok=True)
     shutil.copyfile(os.path.join(H2_BUILD, "firmware.bin"), os.path.join(REL, "ota", H2_NAME + ".bin"))
     shutil.copyfile(os.path.join(H2_BUILD, "bootloader.bin"), os.path.join(REL, "ota", "h2-bootloader.bin"))
@@ -59,7 +66,7 @@ def h2():
         sys.exit("Programm des Zigbee-Moduls ist zu gross (reicht in den Treiberbereich)")
     with open(os.path.join(REL, H2_NAME + ".bin"), "wb") as f:   # Programm, Luecke mit 0xFF, Treiber
         f.write(fac + b"\xff" * (H2_DRV_OFF - len(fac)) + open(drv, "rb").read())
-    ver = version()
+    ver = h2_version()
     mdir = os.path.join(ROOT, "flasher", "m")
     os.makedirs(mdir, exist_ok=True)
     # "Komplett" fragt, ob vorher alles geloescht werden soll (dann ist auch das Zigbee-Netz weg)
