@@ -98,10 +98,21 @@ jobs:
           python tools/make_release.py display
           test -f release/ota/open-simple-ha-display-en.bin
 
+      # Das Modul wird nicht hier gebaut, sondern im eigenen Repo zigbee-h2-coordinator (Untermodul zigbee-h2/).
+      # Geladen wird das Release zur Version im Untermodul (ZB_H2_FW in zigbee-h2/include/zb_link.h), in dieselbe
+      # Ablage wie ein lokaler Bau (h2/.pio/build/zigbee-h2/), die Treiberliste nach release/.
       - name: Zigbee-Modul
         if: ${{ inputs.modul }}
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          pio run -d h2
+          V=$(sed -n 's/^#define ZB_H2_FW "\(.*\)"/\1/p' zigbee-h2/include/zb_link.h)
+          echo "Zigbee-Modul $V aus zigbee-h2-coordinator"
+          B=h2/.pio/build/zigbee-h2
+          mkdir -p "$B"
+          gh release download "v$V" -R cyclemat/zigbee-h2-coordinator -D "$B" --clobber \
+            -p firmware.bin -p firmware.factory.bin -p bootloader.bin -p partitions.bin
+          gh release download "v$V" -R cyclemat/zigbee-h2-coordinator -D release --clobber -p zb_drivers.bin
           python tools/make_release.py h2
 
       - name: Ergebnis
